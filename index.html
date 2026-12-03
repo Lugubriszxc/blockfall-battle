@@ -41,6 +41,9 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 [hidden]{display:none!important}
 @media (max-width:420px){.side{width:90px}.box b{font-size:1rem}}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -54,7 +57,7 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 <div class="game">
   <div class="board">
     <canvas id="board" width="300" height="600"></canvas>
-    <div id="msg"><h1>Blockfall</h1><p><span class="kbhint">← → move · ↑ rotate · ↓ soft drop<br>Space hard drop · Shift hold · P pause<br></span>Tap here or press Enter to start</p></div>
+    <div id="msg"><h1>Blockfall</h1><p><span class="kbhint">← → move · ↑ rotate · ↓ soft drop<br>Space hard drop · Shift hold · M sound · P pause<br></span>Tap here or press Enter to start</p></div>
   </div>
   <div class="side">
     <div class="box"><small>Hold (Shift)</small><canvas id="hold" width="120" height="120"></canvas></div>
@@ -91,7 +94,7 @@ let peer=null,conn=null,isHost=false,battle=false,opp=null,myState='idle',startS
 // ---- key hold tuning (milliseconds) ----
 // DAS: wait before a held left/right starts sliding. ARR: time per cell while sliding.
 // SOFT: time per cell while down is held. Lower numbers = faster.
-const DAS=120,ARR=80,SOFT=90;
+const DAS=120,ARR=50,SOFT=60;
 const held={left:false,right:false,down:false};
 let lastDir=0,dasT=0,arrT=0,downT=0;
 
@@ -110,7 +113,7 @@ function hit(m,x,y){
 function newGame(seed){
   rng=seed!=null?seeded(seed):Math.random;
   board=Array.from({length:ROWS},()=>Array(COLS).fill(null));
-  score=0;lines=0;level=1;pending=0;bag=[];holdT=null;next=mk(draw7());spawn();hud();drawHold();
+  score=0;lines=0;level=1;pending=0;bag=[];holdT=null;combo=-1;parts=[];popups=[];fxRows=[];shake=0;next=mk(draw7());spawn();hud();drawHold();
 }
 function spawn(){cur=next;next=mk(draw7());canHold=true;if(hit(cur.m,cur.x,cur.y))die();drawNext();drawHold()}
 function holdPiece(){
@@ -157,13 +160,15 @@ function hard(){
 }
 function lock(){
   cur.m.forEach((row,r)=>row.forEach((v,c)=>{if(v){const y=cur.y+r;if(y>=0)board[y][cur.x+c]=cur.t}}));
-  let n=0;
+  let n=0;const cleared=[];
   for(let y=ROWS-1;y>=0;y--){
-    if(board[y].every(Boolean)){board.splice(y,1);board.unshift(Array(COLS).fill(null));n++;y++}
+    if(board[y].every(Boolean)){cleared.push({y:y-n,row:board[y].slice()});board.splice(y,1);board.unshift(Array(COLS).fill(null));n++;y++}
   }
+  if(!n)combo=-1;
   let topped=false;
   if(n){
-    score+=[0,100,300,500,800][n]*level;lines+=n;level=1+Math.floor(lines/10);
+    combo++;lineFx(n,cleared);
+    score+=[0,100,300,500,800][n]*level+(combo>0?50*combo*level:0);lines+=n;level=1+Math.floor(lines/10);
     let atk=[0,0,1,2,4][n];const c=Math.min(atk,pending);pending-=c;atk-=c;
     if(atk>0&&battle)send({t:'g',n:atk});
   }else if(pending>0){
@@ -307,6 +312,7 @@ addEventListener('keydown',e=>{
   else if(k==='ArrowDown'){held.down=true;downT=0;if(soft())score++;hud()}
   else if(k==='ArrowUp'||k==='x'||k==='X')rotate();
   else if(k==='Shift'||k==='c'||k==='C')holdPiece();
+  else if(k==='m'||k==='M')muted=!muted;
   else if(k===' ')hard();
 });
 addEventListener('keyup',e=>{
@@ -344,6 +350,64 @@ document.querySelectorAll('.pad .b').forEach(b=>{
   b.addEventListener('contextmenu',e=>e.preventDefault());
 });
 
+// ---- combo / clear effects ----
+// Tune here: shake strength, flash length (350 ms), popup length (1300 ms), particles per row (14), combo score bonus (50).
+// Font for the DOUBLE / TRIPLE / TETRIS! / COMBO text. Needs internet the first time; falls back to Courier New.
+const FX_FONT='"Press Start 2P","Courier New",monospace';
+if(document.fonts&&document.fonts.load)document.fonts.load('20px "Press Start 2P"');
+let combo=-1,shake=0,fxRows=[],parts=[],popups=[],muted=false,actx=null;
+function beep(freq,dur,type,vol){
+  if(muted)return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended')actx.resume();
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.type=type||'square';o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||.06,actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+dur);
+    o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+dur);
+  }catch(_){}
+}
+function lineFx(n,cleared){
+  cleared.forEach(c=>{
+    fxRows.push({y:c.y,t:0});
+    for(let i=0;i<14;i++){
+      const x=Math.random()*COLS*S;
+      parts.push({x,y:c.y*S+S/2,vx:(Math.random()-.5)*260,vy:-Math.random()*220-40,life:0,max:600+Math.random()*400,c:COL[c.row[Math.floor(x/S)]]||'#fff',s:3+Math.random()*4});
+    }
+  });
+  const names=['','','DOUBLE','TRIPLE','TETRIS!'];
+  if(n>=2)popups.push({text:names[n],t:0,color:n===4?'#f2c230':'#ffffff',big:n===4,off:0});
+  if(combo>=1)popups.push({text:'COMBO x'+(combo+1),t:0,color:'#ef8a2b',big:false,off:n>=2?36:0});
+  shake=Math.max(shake,n===4?10:combo>=1?4+Math.min(combo,6):2);
+  const base=[0,392,440,494,659][n];
+  beep(base*Math.pow(1.0595,Math.min(combo,8)*2),.18,'square');
+  if(n===4)setTimeout(()=>beep(base*1.5,.25,'triangle',.08),90);
+}
+function updateFx(dt){
+  shake=Math.max(0,shake-dt*0.03);
+  fxRows.forEach(f=>f.t+=dt);fxRows=fxRows.filter(f=>f.t<350);
+  parts.forEach(p=>{p.life+=dt;p.vy+=600*dt/1000;p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000});
+  parts=parts.filter(p=>p.life<p.max);
+  popups.forEach(p=>p.t+=dt);popups=popups.filter(p=>p.t<1300);
+}
+function drawFx(){
+  fxRows.forEach(f=>{ctx.fillStyle='rgba(255,255,255,'+(0.85*(1-f.t/350))+')';ctx.fillRect(0,f.y*S,COLS*S,S)});
+  parts.forEach(p=>{ctx.globalAlpha=1-p.life/p.max;ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s)});
+  ctx.globalAlpha=1;
+  popups.forEach(p=>{
+    const k=p.t/1300,sc=1+0.3*Math.max(0,1-p.t/200);
+    ctx.save();
+    ctx.globalAlpha=k<.7?1:1-(k-.7)/.3;
+    ctx.translate(COLS*S/2,150+p.off-k*30);ctx.scale(sc,sc);
+    ctx.font=(p.big?26:17)+'px '+FX_FONT;ctx.textAlign='center';ctx.textBaseline='middle';
+    // blocky pixel drop shadow instead of a soft outline
+    ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillText(p.text,3,3);
+    ctx.fillStyle=p.color;ctx.fillText(p.text,0,0);
+    ctx.restore();
+  });
+}
+
 // ---- drawing ----
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
 function cell(c,x,y,t,size,alpha){
@@ -373,6 +437,8 @@ function drawOpp(){
 }
 function render(){
   ctx.clearRect(0,0,300,600);
+  ctx.save();
+  if(shake>0)ctx.translate((Math.random()-.5)*shake*2,(Math.random()-.5)*shake*2);
   ctx.strokeStyle=css('--grid');ctx.lineWidth=1;ctx.beginPath();
   for(let x=1;x<COLS;x++){ctx.moveTo(x*S+.5,0);ctx.lineTo(x*S+.5,600)}
   for(let y=1;y<ROWS;y++){ctx.moveTo(0,y*S+.5);ctx.lineTo(300,y*S+.5)}
@@ -383,10 +449,13 @@ function render(){
     cur.m.forEach((row,r)=>row.forEach((v,c)=>{if(v&&gy+r>=0)cell(ctx,(cur.x+c)*S,(gy+r)*S,cur.t,S,.2)}));
     cur.m.forEach((row,r)=>row.forEach((v,c)=>{if(v&&cur.y+r>=0)cell(ctx,(cur.x+c)*S,(cur.y+r)*S,cur.t,S)}));
   }
+  drawFx();
+  ctx.restore();
   if(battle)drawOpp();
 }
 function loop(t){
   const dt=Math.min(t-last,100);last=t;
+  updateFx(dt);
   if(state==='play'){
     // held left/right: wait DAS, then slide one cell every ARR
     const dir=lastDir;
