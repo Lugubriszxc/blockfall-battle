@@ -41,12 +41,6 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 .round.big{width:86px;height:86px;font-size:.9rem}
 /* show the on-screen console only on touch devices (phones/tablets) */
 @media (hover:none) and (pointer:coarse){.pad{display:flex}#board{height:min(46vh,600px)}#opps{display:none}.kbhint{display:none}}
-#msg.win{background:color-mix(in srgb,var(--panel) 60%,transparent)}
-#msg.win h1{font-family:"Press Start 2P","Courier New",monospace;font-size:1.4rem;color:#f2c230;text-shadow:3px 3px 0 rgba(0,0,0,.6);animation:winpulse .8s ease-in-out infinite alternate}
-#msg.win .who{font-size:1.2rem;font-weight:700;color:var(--ink)}
-@keyframes winpulse{from{transform:scale(1)}to{transform:scale(1.12)}}
-#board.glow{border-color:#f2c230;box-shadow:0 0 22px #f2c230aa}
-#fxc{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50;background:transparent;border:0;border-radius:0}
 [hidden]{display:none!important}
 @media (max-width:420px){.side{width:90px}.box b{font-size:1rem}}
 </style>
@@ -90,7 +84,6 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
     <button class="b round big" data-a="drop" aria-label="Hard drop">DROP</button>
   </div>
 </div>
-<canvas id="fxc" aria-hidden="true"></canvas>
 <script>
 const COLS=10,ROWS=20,S=30;
 const $=id=>document.getElementById(id);
@@ -100,12 +93,12 @@ const SH={I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],O:[[1,1],[1,1]],T:[[0,1,0]
 const COL={I:'#2bb8d9',O:'#f2c230',T:'#a05ad6',S:'#4cb85a',Z:'#e5484d',J:'#3f6ad8',L:'#ef8a2b',G:'#7b7790'};
 let board,cur,next,holdT=null,canHold=true,bag=[],score,lines,level,pending=0,state='ready',acc=0,last=0,rng=Math.random;
 // battle state
-let peer=null,isHost=false,battle=false,myState='idle',lastSync=0,roomCode='',elimOrder=[],myPlace=0;
+let peer=null,isHost=false,battle=false,myState='idle',lastSync=0,roomCode='';
 
 // ---- key hold tuning (milliseconds) ----
 // DAS: wait before a held left/right starts sliding. ARR: time per cell while sliding.
 // SOFT: time per cell while down is held. Lower numbers = faster.
-const DAS=120,ARR=50,SOFT=60;
+const DAS=120,ARR=80,SOFT=90;
 const held={left:false,right:false,down:false};
 let lastDir=0,dasT=0,arrT=0,downT=0;
 
@@ -137,25 +130,15 @@ function holdPiece(){
   drawHold();
 }
 function hud(){$('score').textContent=score;$('lines').textContent=lines;$('inc').textContent=pending}
-function show(t,p){msg.classList.remove('win');msg.innerHTML='<h1>'+t+'</h1><p>'+p+'</p>';msg.style.display='flex'}
+function show(t,p){msg.innerHTML='<h1>'+t+'</h1><p>'+p+'</p>';msg.style.display='flex'}
 function die(){
   state='over';
-  if(battle){
-    myState='idle';
-    myPlace=aliveOpps().length+1;
-    elimOrder.push({id:'me',name:'You'});
-    sendP({st:'dead',b:null});
-    show("You're out!",'You finished '+ord(myPlace)+' of '+(roundIds.size+1)+'.<br>Score '+score+'<br><br>The match goes on without you…<br>Click or press Enter to get ready for the next round');
-  }
+  if(battle){myState='idle';sendP({st:'dead',b:null});show('You lose','Score '+score+'<br>Click or press Enter for a rematch')}
   else show('Game over','Score '+score+'<br>Click or press Enter to play again');
 }
 function win(){
-  state='over';myState='idle';
-  const list=['You'].concat(elimOrder.slice().reverse().map(e=>e.name));
-  roundIds.clear();
-  sendP({st:'won'});
-  showWinner(list);
-  celebrate();
+  state='over';myState='idle';roundIds.clear();sendP({st:'idle'});
+  show('You win!','Click or press Enter for a rematch');
 }
 function startSolo(){newGame();state='play';msg.style.display='none';acc=0}
 function primary(){
@@ -377,8 +360,7 @@ function onData(from,d){
     if(!others[id])return;
     const p=cleanP(d.p);
     Object.assign(others[id],p);
-    if(p.st==='dead'&&roundIds.has(id)&&!outSet.has(id)){outSet.add(id);elimOrder.push({id,name:others[id].name||'Player'})}
-    if(p.st==='won'&&roundIds.has(id))showLoserResult(id);
+    if(p.st==='dead'&&roundIds.has(id))outSet.add(id);
     if(isHost)broadcast({t:'p',id,p},from);
     if(p.st)refreshStatus();
     checkStart();checkWin();
@@ -400,7 +382,7 @@ function checkStart(){
   begin(seed,all);
 }
 function begin(seed,ids){
-  roundIds=new Set(ids.filter(i=>i!==myId));outSet=new Set();elimOrder=[];myPlace=0;stopCelebrate();
+  roundIds=new Set(ids.filter(i=>i!==myId));outSet=new Set();
   roundIds.forEach(id=>{if(others[id]){others[id].st='play';others[id].b=null}});
   myState='play';
   newGame(seed);state='play';acc=0;msg.style.display='none';
@@ -408,7 +390,7 @@ function begin(seed,ids){
 }
 function readyUp(){
   if(!battle||state==='play')return;
-  myState='ready';state='over';stopCelebrate();
+  myState='ready';state='over';
   sendP({st:'ready',b:null});
   show('Ready','Waiting for the other players to press Ready…');
   refreshStatus();checkStart();
@@ -544,66 +526,6 @@ function drawFx(){
     ctx.fillStyle=p.color;ctx.fillText(p.text,0,0);
     ctx.restore();
   });
-}
-
-// ---- elimination results + winner celebration ----
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const ord=n=>n+((n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));
-function showWinner(list){
-  msg.classList.add('win');
-  msg.innerHTML='<h1>WINNER!</h1><p class="who">'+esc(myNameStr||'You')+'</p><p>Last player standing</p><p>'+list.map((n,i)=>(i+1)+'. '+esc(n)).join('<br>')+'</p><p>Click or press Enter for a rematch</p>';
-  msg.style.display='flex';
-}
-function showLoserResult(id){
-  if(state==='play'||myState==='ready'||!myPlace)return;
-  const w=(others[id]&&others[id].name)||'Player';
-  const list=[w].concat(elimOrder.slice().reverse().map(e=>e.name));
-  show(esc(w)+' wins!','You finished '+ord(myPlace)+'.<br><br>'+list.map((n,i)=>(i+1)+'. '+esc(n)).join('<br>')+'<br><br>Click or press Enter for a rematch');
-}
-// Confetti + fireworks on a full-screen canvas. Tune: confetti count (170), duration (6000 ms), firework times (list in celebrate()).
-const fxc=$('fxc'),fxx=fxc.getContext('2d');
-const CONF=['#f2c230','#e5484d','#2bb8d9','#4cb85a','#a05ad6','#ef8a2b','#ffffff'];
-let confetti=[],sparks=[],fxRun=false,fxEnd=0,fxLast=0,fxTimers=[];
-function sizeFx(){fxc.width=innerWidth;fxc.height=innerHeight}
-addEventListener('resize',sizeFx);sizeFx();
-function firework(x,y){
-  const col=CONF[Math.floor(Math.random()*CONF.length)];
-  for(let i=0;i<46;i++){
-    const a=Math.PI*2*i/46,v=90+Math.random()*190;
-    sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0,max:900+Math.random()*500,c:col});
-  }
-  beep(300+Math.random()*500,.2,'triangle',.05);
-}
-function celebrate(){
-  stopCelebrate();
-  $('board').classList.add('glow');
-  const W=fxc.width,H=fxc.height;
-  for(let i=0;i<170;i++)confetti.push({x:Math.random()*W,y:-Math.random()*H,vx:(Math.random()-.5)*90,vy:90+Math.random()*170,w:6+Math.random()*6,h:10+Math.random()*8,r:Math.random()*6.28,vr:(Math.random()-.5)*10,c:CONF[Math.floor(Math.random()*CONF.length)]});
-  [0,350,800,1300,1900,2600,3400,4300].forEach(d=>fxTimers.push(setTimeout(()=>firework(W*(.15+Math.random()*.7),H*(.12+Math.random()*.35)),d)));
-  [523,659,784,1047,1319].forEach((f,i)=>fxTimers.push(setTimeout(()=>beep(f,.22,'square',.07),i*120)));
-  fxEnd=performance.now()+6000;fxLast=performance.now();
-  if(!fxRun){fxRun=true;requestAnimationFrame(fxLoop)}
-}
-function stopCelebrate(){
-  fxTimers.forEach(clearTimeout);fxTimers=[];confetti=[];sparks=[];fxEnd=0;
-  $('board').classList.remove('glow');
-  fxx.clearRect(0,0,fxc.width,fxc.height);
-}
-function fxLoop(t){
-  const dt=Math.min(t-fxLast,50)/1000;fxLast=t;
-  const W=fxc.width,H=fxc.height;
-  fxx.clearRect(0,0,W,H);
-  confetti.forEach(p=>{
-    p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;
-    if(p.y>H+20&&t<fxEnd){p.y=-20;p.x=Math.random()*W}
-  });
-  confetti=confetti.filter(p=>p.y<=H+20);
-  confetti.forEach(p=>{fxx.save();fxx.translate(p.x,p.y);fxx.rotate(p.r);fxx.fillStyle=p.c;fxx.fillRect(-p.w/2,-p.h/2,p.w,p.h);fxx.restore()});
-  sparks.forEach(s=>{s.life+=dt*1000;s.vy+=140*dt;s.x+=s.vx*dt;s.y+=s.vy*dt});
-  sparks=sparks.filter(s=>s.life<s.max);
-  sparks.forEach(s=>{fxx.globalAlpha=1-s.life/s.max;fxx.fillStyle=s.c;fxx.fillRect(s.x,s.y,3,3)});
-  fxx.globalAlpha=1;
-  if(confetti.length||sparks.length||t<fxEnd)requestAnimationFrame(fxLoop);else fxRun=false;
 }
 
 // ---- drawing ----
