@@ -23,7 +23,7 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 .box b{display:block;font-size:1.2rem}
 .box small{color:var(--muted);display:block}
 .box canvas{width:100%;border:0;background:transparent}
-#next{aspect-ratio:1}
+#next,#hold{aspect-ratio:1}
 #opp{aspect-ratio:1/2;background:var(--grid)}
 #msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;background:color-mix(in srgb,var(--panel) 85%,transparent);border-radius:6px;cursor:pointer;padding:14px}
 #msg h1{margin:0;font-size:1.7rem}
@@ -45,9 +45,10 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 <div class="game">
   <div class="board">
     <canvas id="board" width="300" height="600"></canvas>
-    <div id="msg"><h1>Blockfall</h1><p>← → move · ↑ rotate · ↓ soft drop<br>Space hard drop · P pause<br>Click or press Enter to start</p></div>
+    <div id="msg"><h1>Blockfall</h1><p>← → move · ↑ rotate · ↓ soft drop<br>Space hard drop · Shift hold · P pause<br>Click or press Enter to start</p></div>
   </div>
   <div class="side">
+    <div class="box"><small>Hold (Shift)</small><canvas id="hold" width="120" height="120"></canvas></div>
     <div class="box"><small>Next</small><canvas id="next" width="120" height="120"></canvas></div>
     <div class="box"><small>Score</small><b id="score">0</b></div>
     <div class="box"><small>Lines</small><b id="lines">0</b></div>
@@ -56,23 +57,22 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
   </div>
 </div>
 <div class="pad">
-  <button data-a="left">Left</button><button data-a="rot">Rotate</button><button data-a="right">Right</button><button data-a="down">Down</button><button data-a="drop">Drop</button>
+  <button data-a="left">Left</button><button data-a="rot">Rotate</button><button data-a="right">Right</button><button data-a="down">Down</button><button data-a="drop">Drop</button><button data-a="hold">Hold</button>
 </div>
 <script>
 const COLS=10,ROWS=20,S=30;
 const $=id=>document.getElementById(id);
-const ctx=$('board').getContext('2d'),nctx=$('next').getContext('2d'),octx=$('opp').getContext('2d');
+const ctx=$('board').getContext('2d'),nctx=$('next').getContext('2d'),octx=$('opp').getContext('2d'),hctx=$('hold').getContext('2d');
 const msg=$('msg'),statusEl=$('status'),codeEl=$('code');
 const SH={I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],O:[[1,1],[1,1]],T:[[0,1,0],[1,1,1],[0,0,0]],S:[[0,1,1],[1,1,0],[0,0,0]],Z:[[1,1,0],[0,1,1],[0,0,0]],J:[[1,0,0],[1,1,1],[0,0,0]],L:[[0,0,1],[1,1,1],[0,0,0]]};
 const COL={I:'#2bb8d9',O:'#f2c230',T:'#a05ad6',S:'#4cb85a',Z:'#e5484d',J:'#3f6ad8',L:'#ef8a2b',G:'#7b7790'};
-let board,cur,next,bag=[],score,lines,level,pending=0,state='ready',acc=0,last=0,rng=Math.random;
+let board,cur,next,holdT=null,canHold=true,bag=[],score,lines,level,pending=0,state='ready',acc=0,last=0,rng=Math.random;
 // battle state
 let peer=null,conn=null,isHost=false,battle=false,opp=null,myState='idle',startSent=false,oppSeen=false,lastSync=0,roomCode='';
 
 // ---- key hold tuning (milliseconds) ----
 // DAS: wait before a held left/right starts sliding. ARR: time per cell while sliding.
 // SOFT: time per cell while down is held. Lower numbers = faster.
-// Original ARR 50 SOFT 60
 const DAS=120,ARR=80,SOFT=90;
 const held={left:false,right:false,down:false};
 let lastDir=0,dasT=0,arrT=0,downT=0;
@@ -92,9 +92,18 @@ function hit(m,x,y){
 function newGame(seed){
   rng=seed!=null?seeded(seed):Math.random;
   board=Array.from({length:ROWS},()=>Array(COLS).fill(null));
-  score=0;lines=0;level=1;pending=0;bag=[];next=mk(draw7());spawn();hud();
+  score=0;lines=0;level=1;pending=0;bag=[];holdT=null;next=mk(draw7());spawn();hud();drawHold();
 }
-function spawn(){cur=next;next=mk(draw7());if(hit(cur.m,cur.x,cur.y))die();drawNext()}
+function spawn(){cur=next;next=mk(draw7());canHold=true;if(hit(cur.m,cur.x,cur.y))die();drawNext();drawHold()}
+function holdPiece(){
+  if(state!=='play'||!canHold)return;
+  const t=cur.t;
+  if(holdT){cur=mk(holdT)}
+  else{cur=next;next=mk(draw7());drawNext()}
+  holdT=t;canHold=false;acc=0;
+  if(hit(cur.m,cur.x,cur.y))die();
+  drawHold();
+}
 function hud(){$('score').textContent=score;$('lines').textContent=lines;$('inc').textContent=pending}
 function show(t,p){msg.innerHTML='<h1>'+t+'</h1><p>'+p+'</p>';msg.style.display='flex'}
 function die(){
@@ -279,6 +288,7 @@ addEventListener('keydown',e=>{
   else if(k==='ArrowRight')pressDir(1);
   else if(k==='ArrowDown'){held.down=true;downT=0;if(soft())score++;hud()}
   else if(k==='ArrowUp'||k==='x'||k==='X')rotate();
+  else if(k==='Shift'||k==='c'||k==='C')holdPiece();
   else if(k===' ')hard();
 });
 addEventListener('keyup',e=>{
@@ -296,7 +306,7 @@ document.querySelectorAll('.pad button').forEach(b=>{
     if(state!=='play'){primary();return}
     const a=b.dataset.a;
     if(a==='left')move(-1);else if(a==='right')move(1);else if(a==='rot')rotate();
-    else if(a==='down'){if(soft())score++;hud()}else hard();
+    else if(a==='down'){if(soft())score++;hud()}else if(a==='hold')holdPiece();else hard();
   });
 });
 
@@ -314,6 +324,12 @@ function drawNext(){
   nctx.clearRect(0,0,120,120);
   const m=next.m,s=24,ox=(120-m[0].length*s)/2,oy=(120-m.length*s)/2;
   m.forEach((row,r)=>row.forEach((v,c)=>{if(v)cell(nctx,ox+c*s,oy+r*s,next.t,s)}));
+}
+function drawHold(){
+  hctx.clearRect(0,0,120,120);
+  if(!holdT)return;
+  const m=SH[holdT],s=24,ox=(120-m[0].length*s)/2,oy=(120-m.length*s)/2;
+  m.forEach((row,r)=>row.forEach((v,c)=>{if(v)cell(hctx,ox+c*s,oy+r*s,holdT,s,canHold?1:.35)}));
 }
 function drawOpp(){
   octx.clearRect(0,0,120,240);
