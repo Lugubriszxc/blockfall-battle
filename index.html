@@ -14,7 +14,7 @@ body{background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI"
 .lobby span{color:var(--muted);text-align:center;flex-basis:100%}
 button{font:inherit;font-weight:700;background:var(--btn);color:var(--btnink);border:0;border-radius:8px;padding:10px 16px;touch-action:manipulation;user-select:none;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--muted);outline-offset:2px}
-.game{display:flex;gap:12px;align-items:flex-start}
+.game{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
 .board{position:relative}
 canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-radius:6px}
 #board{height:min(58vh,600px);aspect-ratio:1/2;width:auto}
@@ -24,7 +24,9 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 .box small{color:var(--muted);display:block}
 .box canvas{width:100%;border:0;background:transparent}
 #next,#hold{aspect-ratio:1}
-#opp{aspect-ratio:1/2;background:var(--grid)}
+.opp canvas{aspect-ratio:1/2;background:var(--grid)}
+.opp small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#opps{display:grid;grid-template-columns:repeat(2,96px);gap:8px;align-content:start}
 #msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;background:color-mix(in srgb,var(--panel) 85%,transparent);border-radius:6px;cursor:pointer;padding:14px}
 #msg h1{margin:0;font-size:1.7rem}
 #msg p{margin:0;color:var(--muted);font-size:.9rem}
@@ -37,7 +39,7 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 .round{width:68px;height:68px;border-radius:50%;font-size:.8rem;letter-spacing:.04em}
 .round.big{width:86px;height:86px;font-size:.9rem}
 /* show the on-screen console only on touch devices (phones/tablets) */
-@media (hover:none) and (pointer:coarse){.pad{display:flex}#board{height:min(46vh,600px)}.kbhint{display:none}}
+@media (hover:none) and (pointer:coarse){.pad{display:flex}#board{height:min(46vh,600px)}#opps{display:none}.kbhint{display:none}}
 [hidden]{display:none!important}
 @media (max-width:420px){.side{width:90px}.box b{font-size:1rem}}
 </style>
@@ -52,7 +54,7 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
   <button id="create">Create room</button>
   <button id="join">Join room</button>
   <button id="ready" hidden>Ready</button>
-  <span id="status">Practice solo, or create a room and send the code to a friend.</span>
+  <span id="status">Practice solo, or create a room and send the code to friends (up to 6 players).</span>
 </div>
 <div class="game">
   <div class="board">
@@ -65,8 +67,8 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
     <div class="box"><small>Score</small><b id="score">0</b></div>
     <div class="box"><small>Lines</small><b id="lines">0</b></div>
     <div class="box"><small>Incoming</small><b id="inc">0</b></div>
-    <div class="box" id="oppbox" hidden><small>Opponent</small><canvas id="opp" width="120" height="240"></canvas></div>
   </div>
+  <div id="opps" hidden></div>
 </div>
 <div class="pad">
   <div class="dpad">
@@ -83,13 +85,13 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 <script>
 const COLS=10,ROWS=20,S=30;
 const $=id=>document.getElementById(id);
-const ctx=$('board').getContext('2d'),nctx=$('next').getContext('2d'),octx=$('opp').getContext('2d'),hctx=$('hold').getContext('2d');
+const ctx=$('board').getContext('2d'),nctx=$('next').getContext('2d'),hctx=$('hold').getContext('2d');
 const msg=$('msg'),statusEl=$('status'),codeEl=$('code');
 const SH={I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],O:[[1,1],[1,1]],T:[[0,1,0],[1,1,1],[0,0,0]],S:[[0,1,1],[1,1,0],[0,0,0]],Z:[[1,1,0],[0,1,1],[0,0,0]],J:[[1,0,0],[1,1,1],[0,0,0]],L:[[0,0,1],[1,1,1],[0,0,0]]};
 const COL={I:'#2bb8d9',O:'#f2c230',T:'#a05ad6',S:'#4cb85a',Z:'#e5484d',J:'#3f6ad8',L:'#ef8a2b',G:'#7b7790'};
 let board,cur,next,holdT=null,canHold=true,bag=[],score,lines,level,pending=0,state='ready',acc=0,last=0,rng=Math.random;
 // battle state
-let peer=null,conn=null,isHost=false,battle=false,opp=null,myState='idle',startSent=false,oppSeen=false,lastSync=0,roomCode='';
+let peer=null,isHost=false,battle=false,myState='idle',lastSync=0,roomCode='';
 
 // ---- key hold tuning (milliseconds) ----
 // DAS: wait before a held left/right starts sliding. ARR: time per cell while sliding.
@@ -133,7 +135,7 @@ function die(){
   else show('Game over','Score '+score+'<br>Click or press Enter to play again');
 }
 function win(){
-  state='over';myState='idle';oppSeen=false;sendP({st:'idle'});
+  state='over';myState='idle';roundIds.clear();sendP({st:'idle'});
   show('You win!','Click or press Enter for a rematch');
 }
 function startSolo(){newGame();state='play';msg.style.display='none';acc=0}
@@ -170,7 +172,7 @@ function lock(){
     combo++;lineFx(n,cleared);
     score+=[0,100,300,500,800][n]*level+(combo>0?50*combo*level:0);lines+=n;level=1+Math.floor(lines/10);
     let atk=[0,0,1,2,4][n];const c=Math.min(atk,pending);pending-=c;atk-=c;
-    if(atk>0&&battle)send({t:'g',n:atk});
+    if(atk>0&&battle)sendGarbage(atk);
   }else if(pending>0){
     for(let i=0;i<pending;i++){
       if(board[0].some(Boolean))topped=true;
@@ -185,86 +187,181 @@ function lock(){
 }
 const interval=()=>Math.max(90,820-(level-1)*70);
 
-// ---- networking (WebRTC via PeerJS; peers meet through PeerJS's free public broker) ----
-const PREFIX='blockfall-';
+// ---- networking: the host's browser relays between up to MAX players (WebRTC via PeerJS) ----
+// Everyone connects to the host. Boards and garbage are relayed through the host.
+const PREFIX='blockfall-',MAX=6;
 const cleanCode=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8);
-function send(o){if(conn&&conn.open)conn.send(o)}
-function sendP(p){send({t:'p',p})}
+let myId=null,hostId=null,conns={},others={},roundIds=new Set(),outSet=new Set(),nameCounter=1;
+const oppEls={};
+// others: id -> {name, st, b, ln} for every player except me
 function setStatus(s){statusEl.textContent=s}
 function libOk(){if(typeof Peer==='undefined'){setStatus('Could not load the connection library. Battle needs an internet connection.');return false}return true}
 function lobbyBusy(b){$('create').hidden=b;$('join').hidden=b;codeEl.disabled=b}
+function sendTo(id,o){const c=conns[id];if(c&&c.open)c.send(o)}
+function broadcast(o,exceptId){for(const id in conns)if(id!==exceptId)sendTo(id,o)}
+function sendP(p){
+  if(!battle)return;
+  if(isHost)broadcast({t:'p',id:myId,p});
+  else sendTo(hostId,{t:'p',p});
+}
+const myPres=()=>myState==='play'?'play':myState==='ready'?'ready':'idle';
+function rosterList(){
+  return [{id:myId,name:'Player 1',st:myPres()}].concat(Object.keys(others).map(id=>({id,name:others[id].name,st:others[id].st})));
+}
+function sendRoster(){broadcast({t:'roster',list:rosterList()})}
+function aliveOpps(){return [...roundIds].filter(id=>others[id]&&!outSet.has(id))}
+function checkWin(){if(battle&&state==='play'&&roundIds.size>0&&aliveOpps().length===0)win()}
+function sendGarbage(n){
+  const t=aliveOpps();if(!t.length)return;
+  const to=t[Math.floor(Math.random()*t.length)],o={t:'g',n,to};
+  if(isHost)sendTo(to,o);else sendTo(hostId,o);
+}
+function refreshStatus(){
+  if(!battle)return;
+  const ids=Object.keys(others);
+  const ready=ids.filter(id=>others[id].st==='ready').length+(myState==='ready'?1:0);
+  setStatus('Room '+roomCode+': '+(ids.length+1)+' players ('+ready+' ready). '+(isHost?'The match starts when everyone is ready.':'Waiting for everyone to be ready.'));
+}
+function syncOppDom(){
+  const wrap=$('opps');
+  for(const id in oppEls)if(!others[id]){oppEls[id].box.remove();delete oppEls[id]}
+  for(const id in others){
+    if(!oppEls[id]){
+      const box=document.createElement('div');box.className='box opp';
+      const lab=document.createElement('small');
+      const cv=document.createElement('canvas');cv.width=120;cv.height=240;
+      box.append(lab,cv);wrap.appendChild(box);
+      oppEls[id]={box,lab,ctx:cv.getContext('2d')};
+    }
+  }
+  wrap.hidden=Object.keys(others).length===0;
+}
+function enterLobby(){
+  $('ready').hidden=false;state='over';
+  show('Connected','Press Ready to start the match.');
+}
 function createRoom(){
   if(!libOk())return;
   lobbyBusy(true);isHost=true;
   const code=Math.random().toString(36).slice(2,7);
   peer=new Peer(PREFIX+code);
-  peer.on('open',()=>{roomCode=code;codeEl.value=code;setStatus('Room '+code+': send this code to your opponent and wait for them to join…')});
-  peer.on('connection',c=>{if(conn){c.close();return}setupConn(c)});
+  peer.on('open',id=>{myId=id;hostId=id;roomCode=code;codeEl.value=code;setStatus('Room '+code+': send this code to up to '+(MAX-1)+' friends and wait for them to join…')});
+  peer.on('connection',onGuestConnection);
   peer.on('error',e=>{
     if(e.type==='unavailable-id'){peer.destroy();createRoom();return}
     setStatus('Connection problem ('+e.type+'). Reload the page and try again.');
   });
+}
+function onGuestConnection(c){
+  c.on('open',()=>{
+    if(Object.keys(conns).length>=MAX-1){c.send({t:'full'});setTimeout(()=>c.close(),300);return}
+    const id=c.peer;
+    conns[id]=c;
+    others[id]={name:'Player '+(++nameCounter),st:'idle',b:null,ln:0};
+    if(!battle){battle=true}
+    enterLobby();
+    sendRoster();syncOppDom();refreshStatus();
+  });
+  c.on('data',d=>{if(conns[c.peer]===c)onData(c.peer,d)});
+  c.on('close',()=>dropGuest(c));
+  c.on('error',()=>dropGuest(c));
+}
+function dropGuest(c){
+  const id=c.peer;
+  if(conns[id]!==c)return;
+  delete conns[id];delete others[id];
+  const wasPlaying=state==='play';
+  checkWin();
+  syncOppDom();
+  if(!Object.keys(conns).length){
+    battle=false;myState='idle';$('ready').hidden=true;
+    setStatus('Room '+roomCode+': everyone left. Send the code again to invite players.');
+    if(!wasPlaying){state='over';show('Waiting for players','Room code: '+roomCode)}
+  }else{sendRoster();refreshStatus();checkStart()}
 }
 function joinRoom(){
   if(!libOk())return;
   const code=cleanCode(codeEl.value);
   if(!code){setStatus('Type the room code your friend sent you.');return}
   lobbyBusy(true);isHost=false;roomCode=code;codeEl.value=code;
+  hostId=PREFIX+code;
   setStatus('Joining room '+code+'…');
   peer=new Peer();
-  peer.on('open',()=>{
-    const c=peer.connect(PREFIX+code,{reliable:true});
-    setupConn(c);
+  peer.on('open',id=>{
+    myId=id;
+    const c=peer.connect(hostId,{reliable:true});
+    c.on('open',()=>{conns[hostId]=c;battle=true;enterLobby();setStatus('Connected to room '+code+'. Press Ready when you are.')});
+    c.on('data',d=>{
+      if(d&&d.t==='full'){setStatus('That room is full ('+MAX+' players max).');return}
+      onData(hostId,d);
+    });
+    c.on('close',onHostGone);
+    c.on('error',onHostGone);
     setTimeout(()=>{if(!c.open&&!battle){setStatus('Could not reach room '+code+'. Check the code, then reload and retry.')}},12000);
   });
   peer.on('error',e=>{
     setStatus(e.type==='peer-unavailable'?'No room with code '+code+'. Check it and reload to retry.':'Connection problem ('+e.type+'). Reload and try again.');
   });
 }
-function setupConn(c){
-  conn=c;
-  c.on('open',()=>{
-    battle=true;opp={presence:{st:'idle'}};
-    $('ready').hidden=false;$('oppbox').hidden=false;
-    sendP({st:'idle'});
-    setStatus('Connected in room '+roomCode+'. Press Ready when you are.');
-    show('Connected','Press Ready to start the match.');
-    state='over';
-  });
-  c.on('data',onData);
-  c.on('close',onClose);
-  c.on('error',onClose);
-}
-function onClose(){
+function onHostGone(){
   if(!battle)return;
-  const wasPlaying=state==='play'&&oppSeen;
-  battle=false;conn=null;opp=null;myState='idle';startSent=false;
-  $('oppbox').hidden=true;$('ready').hidden=true;
-  setStatus('Your opponent left. Reload the page to start a new room.');
-  if(wasPlaying){state='over';show('You win!','Your opponent left the match.')}
+  const wasPlaying=state==='play';
+  battle=false;conns={};others={};roundIds=new Set();outSet=new Set();myState='idle';
+  syncOppDom();$('ready').hidden=true;
+  setStatus('The host left. Reload the page to start or join a new room.');
+  if(wasPlaying||state!=='play'){state='over';show('Room closed','The host left.')}
 }
-function onData(d){
+function applyRoster(list){
+  if(!Array.isArray(list))return;
+  const ids=new Set();
+  list.forEach(e=>{
+    if(!e||typeof e.id!=='string'||e.id===myId)return;
+    ids.add(e.id);
+    if(!others[e.id])others[e.id]={st:typeof e.st==='string'?e.st.slice(0,8):'idle',b:null,ln:0};
+    others[e.id].name=String(e.name||'Player').slice(0,12);
+  });
+  for(const id in others)if(!ids.has(id))delete others[id];
+  syncOppDom();refreshStatus();checkWin();
+}
+function cleanP(q){
+  const p={};
+  if(typeof q.st==='string')p.st=q.st.slice(0,8);
+  if('b' in q)p.b=(typeof q.b==='string'&&q.b.length===200)?q.b:null;
+  if(typeof q.ln==='number')p.ln=q.ln;
+  return p;
+}
+function onData(from,d){
   if(!d||typeof d!=='object')return;
-  if(d.t==='p'&&opp&&d.p&&typeof d.p==='object'){
-    Object.assign(opp.presence,d.p);
-    if(d.p.st==='ready')setStatus('Your opponent is ready.');
-    checkStart();
-    if(state==='play'&&oppSeen&&opp.presence.st==='dead')win();
-  }else if(d.t==='start'&&typeof d.seed==='number'&&myState==='ready'){
-    begin(d.seed);
-  }else if(d.t==='g'&&state==='play'){
-    pending+=Math.max(0,Math.min(+d.n||0,8));hud();
+  if(d.t==='p'&&d.p&&typeof d.p==='object'){
+    const id=isHost?from:d.id;
+    if(!others[id])return;
+    const p=cleanP(d.p);
+    Object.assign(others[id],p);
+    if(p.st==='dead'&&roundIds.has(id))outSet.add(id);
+    if(isHost)broadcast({t:'p',id,p},from);
+    if(p.st)refreshStatus();
+    checkStart();checkWin();
+  }else if(d.t==='roster'&&!isHost){
+    applyRoster(d.list);
+  }else if(d.t==='start'&&!isHost&&myState==='ready'&&typeof d.seed==='number'&&Array.isArray(d.ids)&&d.ids.every(x=>typeof x==='string')){
+    begin(d.seed,d.ids);
+  }else if(d.t==='g'){
+    if(isHost&&d.to&&d.to!==myId){sendTo(d.to,{t:'g',n:d.n,to:d.to});return}
+    if(state==='play'){pending+=Math.max(0,Math.min(+d.n||0,8));hud()}
   }
 }
 function checkStart(){
-  if(isHost&&battle&&myState==='ready'&&opp&&opp.presence.st==='ready'&&!startSent){
-    startSent=true;
-    const seed=Math.floor(Math.random()*2147483647);
-    send({t:'start',seed});begin(seed);
-  }
+  if(!isHost||!battle||myState!=='ready')return;
+  const ids=Object.keys(others);
+  if(!ids.length||!ids.every(id=>others[id].st==='ready'))return;
+  const seed=Math.floor(Math.random()*2147483647),all=[myId].concat(ids);
+  broadcast({t:'start',seed,ids:all});
+  begin(seed,all);
 }
-function begin(seed){
-  startSent=false;myState='play';oppSeen=true;
+function begin(seed,ids){
+  roundIds=new Set(ids.filter(i=>i!==myId));outSet=new Set();
+  roundIds.forEach(id=>{if(others[id]){others[id].st='play';others[id].b=null}});
+  myState='play';
   newGame(seed);state='play';acc=0;msg.style.display='none';
   sendP({st:'play'});
 }
@@ -272,8 +369,8 @@ function readyUp(){
   if(!battle||state==='play')return;
   myState='ready';state='over';
   sendP({st:'ready',b:null});
-  show('Ready','Waiting for your opponent to press Ready…');
-  checkStart();
+  show('Ready','Waiting for the other players to press Ready…');
+  refreshStatus();checkStart();
 }
 function serialize(){
   const b=board.map(r=>r.map(v=>v||'.'));
@@ -429,11 +526,19 @@ function drawHold(){
   const m=SH[holdT],s=24,ox=(120-m[0].length*s)/2,oy=(120-m.length*s)/2;
   m.forEach((row,r)=>row.forEach((v,c)=>{if(v)cell(hctx,ox+c*s,oy+r*s,holdT,s,canHold?1:.35)}));
 }
-function drawOpp(){
-  octx.clearRect(0,0,120,240);
-  const b=opp&&opp.presence.b;
-  if(typeof b!=='string'||b.length!==200)return;
-  for(let i=0;i<200;i++){const t=b[i];if(COL[t])cell(octx,(i%10)*12,Math.floor(i/10)*12,t,12)}
+function drawOpps(){
+  for(const id in oppEls){
+    const e=oppEls[id],o=others[id],c=e.ctx;
+    if(!o)continue;
+    c.clearRect(0,0,120,240);
+    const out=outSet.has(id)||o.st==='dead';
+    const txt=(o.name||'Player')+(out?' (out)':'');
+    if(e.lab.textContent!==txt)e.lab.textContent=txt;
+    e.box.style.opacity=out?.45:1;
+    const b=o.b;
+    if(typeof b!=='string'||b.length!==200)continue;
+    for(let i=0;i<200;i++){const t=b[i];if(COL[t])cell(c,(i%10)*12,Math.floor(i/10)*12,t,12)}
+  }
 }
 function render(){
   ctx.clearRect(0,0,300,600);
@@ -451,7 +556,7 @@ function render(){
   }
   drawFx();
   ctx.restore();
-  if(battle)drawOpp();
+  if(battle)drawOpps();
 }
 function loop(t){
   const dt=Math.min(t-last,100);last=t;
