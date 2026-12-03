@@ -64,6 +64,7 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
   <input id="code" maxlength="8" placeholder="room code" aria-label="Room code" autocomplete="off">
   <button id="create">Create room</button>
   <button id="join">Join room</button>
+  <button id="resume" hidden>Resume room</button>
   <button id="ready" hidden>Ready</button>
   <span id="status">Practice solo, or create a room and send the code to friends (up to 6 players).</span>
 </div>
@@ -108,7 +109,7 @@ let peer=null,isHost=false,battle=false,myState='idle',lastSync=0,roomCode='',el
 // ---- key hold tuning (milliseconds) ----
 // DAS: wait before a held left/right starts sliding. ARR: time per cell while sliding.
 // SOFT: time per cell while down is held. Lower numbers = faster.
-const DAS=120,ARR=70,SOFT=80;
+const DAS=120,ARR=80,SOFT=90;
 const held={left:false,right:false,down:false};
 let lastDir=0,dasT=0,arrT=0,downT=0;
 
@@ -209,55 +210,65 @@ function lock(){
 }
 const interval=()=>Math.max(90,820-(level-1)*70);
 
-// ---- networking: the host's browser relays between up to MAX players (WebRTC via PeerJS) ----
-// Everyone connects to the host. Boards and garbage are relayed through the host.
+// ---- networking: everyone is a player, and ONE page also runs the "hub" that owns the room code ----
+// The hub relays messages. If the hub's page closes, another player takes over the SAME room code automatically
+// and the match carries on. New or returning players can join with the code at any time and watch until the round ends.
 const PREFIX='blockfall-',MAX=6;
 const cleanCode=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8);
-let myNameStr='',myId=null,hostId=null,conns={},others={},roundIds=new Set(),outSet=new Set(),nameCounter=1;
+const randomCode=()=>Math.random().toString(36).slice(2,7);
+let savedRoom=null,myNameStr='',myId=null,hubId='',inRoom=false;
+let hubConn=null,hubDown=false,connecting=false,claiming=false;
+let hubPeer=null,hubConns={},hubMembers={},hubSeen={},hubTick=0;
+let others={},roundIds=new Set(),outSet=new Set();
+let lastHubSeen=0,hubLostAt=0,graceUntil=0,rejoinTimer=null,probeBusy=false,probeDead=false,healFails=0;
 const oppEls={};
+// others: id -> {name, st, b, ln} for every other player in the room
+
 // ---- player names ----
 function cleanName(s){return String(s||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,12)}
 try{nameEl.value=localStorage.getItem('blockfallName')||''}catch(_){}
 function setMyName(){
   const n=cleanName(nameEl.value);
-  myNameStr=n||(isHost?'Player 1':'Player');
+  myNameStr=n||'Player';
   try{localStorage.setItem('blockfallName',n)}catch(_){}
 }
-function uniqueName(n,exceptId){
-  const taken=new Set([myNameStr.toLowerCase()]);
-  for(const id in others)if(id!==exceptId&&others[id].name)taken.add(others[id].name.toLowerCase());
-  if(!taken.has(n.toLowerCase()))return n;
-  for(let k=2;k<50;k++){const c=n.slice(0,10)+' '+k;if(!taken.has(c.toLowerCase()))return c}
-  return n;
+// display name: duplicates get a number, decided the same way on every screen (lowest id keeps the plain name)
+function rawName(id){return id===myId?myNameStr:((others[id]&&others[id].name)||'Player')}
+function dn(id){
+  const base=rawName(id);
+  const same=[myId].concat(Object.keys(others)).filter(x=>x&&rawName(x).toLowerCase()===base.toLowerCase()).sort();
+  const k=same.indexOf(id);
+  return k>0?base.slice(0,10)+' '+(k+1):base;
 }
-// others: id -> {name, st, b, ln} for every player except me
+
 function setStatus(s){statusEl.textContent=s}
 function libOk(){if(typeof Peer==='undefined'){setStatus('Could not load the connection library. Battle needs an internet connection.');return false}return true}
-function lobbyBusy(b){$('create').hidden=b;$('join').hidden=b;codeEl.disabled=b;nameEl.disabled=b}
-function sendTo(id,o){const c=conns[id];if(c&&c.open)c.send(o)}
-function broadcast(o,exceptId){for(const id in conns)if(id!==exceptId)sendTo(id,o)}
-function sendP(p){
-  if(!battle)return;
-  if(isHost)broadcast({t:'p',id:myId,p});
-  else sendTo(hostId,{t:'p',p});
+function lobbyBusy(b){$('create').hidden=b;$('join').hidden=b;$('resume').hidden=b||!savedRoom;codeEl.disabled=b;nameEl.disabled=b}
+function saveRoom(code){try{localStorage.setItem('blockfallRoom',JSON.stringify({code,t:Date.now()}))}catch(_){}}
+function loadRoom(){
+  try{
+    const r=JSON.parse(localStorage.getItem('blockfallRoom')||'null');
+    if(r&&typeof r.code==='string'&&Date.now()-r.t<3*3600*1000)return r;
+  }catch(_){}
+  return null;
 }
+
+// ---- messages from me to the room (through the hub) ----
+function sendHub(o){if(hubConn&&hubConn.open)hubConn.send(o)}
+function sendP(p){if(inRoom)sendHub({t:'p',p})}
 const myPres=()=>myState==='play'?'play':myState==='ready'?'ready':'idle';
-function rosterList(){
-  return [{id:myId,name:myNameStr||'Player 1',st:myPres()}].concat(Object.keys(others).map(id=>({id,name:others[id].name,st:others[id].st})));
-}
-function sendRoster(){broadcast({t:'roster',list:rosterList()})}
 function aliveOpps(){return [...roundIds].filter(id=>others[id]&&!outSet.has(id))}
 function checkWin(){if(battle&&state==='play'&&roundIds.size>0&&aliveOpps().length===0)win()}
 function sendGarbage(n){
   const t=aliveOpps();if(!t.length)return;
-  const to=t[Math.floor(Math.random()*t.length)],o={t:'g',n,to,from:myId};
-  if(isHost)sendTo(to,o);else sendTo(hostId,o);
+  sendHub({t:'g',n,to:t[Math.floor(Math.random()*t.length)]});
 }
 function refreshStatus(){
-  if(!battle)return;
+  if(!inRoom||hubDown)return;
   const ids=Object.keys(others);
+  if(!ids.length){setStatus('Room '+roomCode+': waiting for players to join with this code…');return}
   const ready=ids.filter(id=>others[id].st==='ready').length+(myState==='ready'?1:0);
-  setStatus('Room '+roomCode+' (you are '+(myNameStr||'Player')+'): '+(ids.length+1)+' players ('+ready+' ready). '+(isHost?'The match starts when everyone is ready.':'Waiting for everyone to be ready.'));
+  setStatus('Room '+roomCode+' (you are '+dn(myId)+'): '+(ids.length+1)+' players ('+ready+' ready). The round starts when everyone is ready.');
 }
 function syncOppDom(){
   const wrap=$('opps');
@@ -282,89 +293,31 @@ function enterLobby(){
   $('ready').hidden=false;state='over';
   show('Connected','Press Ready to start the match.');
 }
-function createRoom(){
-  if(!libOk())return;
-  lobbyBusy(true);isHost=true;setMyName();
-  const code=Math.random().toString(36).slice(2,7);
-  peer=new Peer(PREFIX+code);
-  peer.on('open',id=>{myId=id;hostId=id;roomCode=code;codeEl.value=code;setStatus('Room '+code+': send this code to up to '+(MAX-1)+' friends and wait for them to join…')});
-  peer.on('connection',onGuestConnection);
-  peer.on('error',e=>{
-    if(e.type==='unavailable-id'){peer.destroy();createRoom();return}
-    setStatus('Connection problem ('+e.type+'). Reload the page and try again.');
-  });
-}
-function onGuestConnection(c){
-  c.on('open',()=>{
-    if(Object.keys(conns).length>=MAX-1){c.send({t:'full'});setTimeout(()=>c.close(),300);return}
-    const id=c.peer;
-    conns[id]=c;
-    others[id]={name:'Player '+(++nameCounter),st:'idle',b:null,ln:0};
-    if(!battle){battle=true}
-    enterLobby();
-    sendRoster();syncOppDom();refreshStatus();
-  });
-  c.on('data',d=>{if(conns[c.peer]===c)onData(c.peer,d)});
-  c.on('close',()=>dropGuest(c));
-  c.on('error',()=>dropGuest(c));
-}
-function dropGuest(c){
-  const id=c.peer;
-  if(conns[id]!==c)return;
-  delete conns[id];delete others[id];
-  const wasPlaying=state==='play';
-  checkWin();
-  syncOppDom();
-  if(!Object.keys(conns).length){
-    battle=false;myState='idle';$('ready').hidden=true;
-    setStatus('Room '+roomCode+': everyone left. Send the code again to invite players.');
-    if(!wasPlaying){state='over';show('Waiting for players','Room code: '+roomCode)}
-  }else{sendRoster();refreshStatus();checkStart()}
-}
-function joinRoom(){
-  if(!libOk())return;
-  const code=cleanCode(codeEl.value);
-  if(!code){setStatus('Type the room code your friend sent you.');return}
-  lobbyBusy(true);isHost=false;setMyName();roomCode=code;codeEl.value=code;
-  hostId=PREFIX+code;
-  setStatus('Joining room '+code+'…');
-  peer=new Peer();
-  peer.on('open',id=>{
-    myId=id;
-    const c=peer.connect(hostId,{reliable:true});
-    c.on('open',()=>{conns[hostId]=c;battle=true;c.send({t:'hello',name:cleanName(nameEl.value)});enterLobby();setStatus('Connected to room '+code+'. Press Ready when you are.')});
-    c.on('data',d=>{
-      if(d&&d.t==='full'){setStatus('That room is full ('+MAX+' players max).');return}
-      onData(hostId,d);
-    });
-    c.on('close',onHostGone);
-    c.on('error',onHostGone);
-    setTimeout(()=>{if(!c.open&&!battle){setStatus('Could not reach room '+code+'. Check the code, then reload and retry.')}},12000);
-  });
-  peer.on('error',e=>{
-    setStatus(e.type==='peer-unavailable'?'No room with code '+code+'. Check it and reload to retry.':'Connection problem ('+e.type+'). Reload and try again.');
-  });
-}
-function onHostGone(){
-  if(!battle)return;
-  const wasPlaying=state==='play';
-  battle=false;conns={};others={};roundIds=new Set();outSet=new Set();myState='idle';
-  syncOppDom();$('ready').hidden=true;
-  setStatus('The host left. Reload the page to start or join a new room.');
-  if(wasPlaying||state!=='play'){state='over';show('Room closed','The host left.')}
+// called whenever the list of players changes
+function afterRoster(){
+  const was=battle,wasPlaying=state==='play';
+  if(was)checkWin();
+  const now=inRoom&&Object.keys(others).length>0;
+  battle=now;
+  if(now&&!was){$('ready').hidden=false;if(!wasPlaying||roundIds.size===0)enterLobby()}
+  else if(!now&&was){
+    $('ready').hidden=true;myState='idle';
+    if(!wasPlaying&&state!=='over'||(!wasPlaying&&msg.style.display!=='none')){state='over';show('Waiting for players','Room code: '+roomCode)}
+  }
+  syncOppDom();refreshStatus();checkStart();
 }
 function applyRoster(list){
   if(!Array.isArray(list))return;
   const ids=new Set();
   list.forEach(e=>{
-    if(!e||typeof e.id!=='string')return;
-    if(e.id===myId){if(e.name)myNameStr=String(e.name).slice(0,12);return}
+    if(!e||typeof e.id!=='string'||e.id===myId)return;
     ids.add(e.id);
     if(!others[e.id])others[e.id]={st:typeof e.st==='string'?e.st.slice(0,8):'idle',b:null,ln:0};
-    others[e.id].name=String(e.name||'Player').slice(0,12);
+    others[e.id].name=cleanName(e.name)||'Player';
   });
-  for(const id in others)if(!ids.has(id))delete others[id];
-  syncOppDom();refreshStatus();checkWin();
+  // right after the hub changed, the new hub does not know everyone yet: do not remove anybody during the grace window
+  if(Date.now()>graceUntil)for(const id in others)if(!ids.has(id))delete others[id];
+  afterRoster();
 }
 function cleanP(q){
   const p={};
@@ -373,38 +326,33 @@ function cleanP(q){
   if(typeof q.ln==='number')p.ln=q.ln;
   return p;
 }
-function onData(from,d){
+
+// ---- what a player receives from the hub ----
+function onData(d){
   if(!d||typeof d!=='object')return;
-  if(d.t==='hello'&&isHost&&others[from]){
-    const n=cleanName(d.name);
-    if(n)others[from].name=uniqueName(n,from);
-    sendRoster();syncOppDom();refreshStatus();return;
-  }
-  if(d.t==='p'&&d.p&&typeof d.p==='object'){
-    const id=isHost?from:d.id;
-    if(!others[id])return;
-    const p=cleanP(d.p);
+  lastHubSeen=Date.now();
+  if(d.t==='roster'){applyRoster(d.list)}
+  else if(d.t==='left'&&typeof d.id==='string'&&others[d.id]){delete others[d.id];afterRoster()}
+  else if(d.t==='p'&&d.p&&typeof d.p==='object'&&typeof d.id==='string'&&others[d.id]){
+    const id=d.id,p=cleanP(d.p);
     Object.assign(others[id],p);
-    if(p.st==='dead'&&roundIds.has(id)&&!outSet.has(id)){outSet.add(id);elimOrder.push({id,name:others[id].name||'Player'})}
+    if(p.st==='dead'&&roundIds.has(id)&&!outSet.has(id)){outSet.add(id);elimOrder.push({id,name:dn(id)})}
     if(p.st==='won'&&roundIds.has(id))showLoserResult(id);
-    if(isHost)broadcast({t:'p',id,p},from);
     if(p.st)refreshStatus();
     checkStart();checkWin();
-  }else if(d.t==='roster'&&!isHost){
-    applyRoster(d.list);
-  }else if(d.t==='start'&&!isHost&&myState==='ready'&&typeof d.seed==='number'&&Array.isArray(d.ids)&&d.ids.every(x=>typeof x==='string')){
+  }else if(d.t==='start'&&myState==='ready'&&typeof d.seed==='number'&&Array.isArray(d.ids)&&d.ids.every(x=>typeof x==='string')){
     begin(d.seed,d.ids);
-  }else if(d.t==='g'){
-    if(isHost&&d.to&&d.to!==myId){sendTo(d.to,{t:'g',n:d.n,to:d.to,from:from});return}
-    if(state==='play'){const n=Math.max(0,Math.min(+d.n||0,8));pending+=n;hud();if(n)incomingFx(n,d.from)}
+  }else if(d.t==='g'&&state==='play'){
+    const n=Math.max(0,Math.min(+d.n||0,8));pending+=n;hud();if(n)incomingFx(n,d.from);
   }
 }
 function checkStart(){
-  if(!isHost||!battle||myState!=='ready')return;
+  if(!battle||myState!=='ready'||hubDown||!hubConn||!hubConn.open)return;
   const ids=Object.keys(others);
   if(!ids.length||!ids.every(id=>others[id].st==='ready'))return;
+  if(!ids.every(id=>myId<id))return; // only the player with the lowest id starts the round
   const seed=Math.floor(Math.random()*2147483647),all=[myId].concat(ids);
-  broadcast({t:'start',seed,ids:all});
+  sendHub({t:'start',seed,ids:all});
   begin(seed,all);
 }
 function begin(seed,ids){
@@ -426,6 +374,205 @@ function serialize(){
   cur.m.forEach((row,r)=>row.forEach((v,c)=>{const y=cur.y+r;if(v&&y>=0)b[y][cur.x+c]=cur.t}));
   return b.map(r=>r.join('')).join('');
 }
+
+// ---- the hub (runs on one player's page; any player can take over) ----
+function hubSend(id,o){const c=hubConns[id];if(c&&c.open)c.send(o)}
+function hubBroadcast(o,except){for(const id in hubConns)if(id!==except)hubSend(id,o)}
+function hubRoster(){return Object.keys(hubMembers).map(id=>({id,name:hubMembers[id].name,st:hubMembers[id].st}))}
+function hubHandle(from,d){
+  if(!d||typeof d!=='object')return;
+  hubSeen[from]=Date.now();
+  if(d.t==='hello'){
+    hubMembers[from]={name:cleanName(d.name)||'Player',st:typeof d.st==='string'?d.st.slice(0,8):'idle'};
+    hubBroadcast({t:'roster',list:hubRoster()});
+  }else if(d.t==='p'&&d.p&&typeof d.p==='object'){
+    const p=cleanP(d.p);
+    if(hubMembers[from]&&p.st)hubMembers[from].st=p.st;
+    hubBroadcast({t:'p',id:from,p},from);
+  }else if(d.t==='g'&&typeof d.to==='string'){
+    hubSend(d.to,{t:'g',n:d.n,from});
+  }else if(d.t==='start'&&Array.isArray(d.ids)){
+    hubBroadcast({t:'start',seed:d.seed,ids:d.ids},from);
+  }
+}
+function hubDrop(id,c){
+  if(hubConns[id]!==c)return;
+  delete hubConns[id];delete hubMembers[id];delete hubSeen[id];
+  hubBroadcast({t:'left',id});
+  hubBroadcast({t:'roster',list:hubRoster()});
+}
+function setupHub(hp){
+  hp.on('connection',c=>{
+    if(c.metadata&&c.metadata.probe){c.on('open',()=>setTimeout(()=>{try{c.close()}catch(_){}},60));return}
+    c.on('open',()=>{
+      if(Object.keys(hubConns).length>=MAX&&!hubConns[c.peer]){c.send({t:'full'});setTimeout(()=>c.close(),300);return}
+      hubConns[c.peer]=c;hubSeen[c.peer]=Date.now();
+    });
+    c.on('data',d=>{if(hubConns[c.peer]===c)hubHandle(c.peer,d)});
+    c.on('close',()=>hubDrop(c.peer,c));
+    c.on('error',()=>hubDrop(c.peer,c));
+  });
+}
+// the page running the hub talks to it directly, without the network
+function linkLocal(){
+  hubConns[myId]={peer:myId,open:true,send:o=>setTimeout(()=>onData(o),0),close(){}};
+  hubSeen[myId]=Date.now();
+  hubConn={local:true,open:true,send:o=>setTimeout(()=>hubHandle(myId,o),0),close(){}};
+  lastHubSeen=Date.now();
+  hubHandle(myId,{t:'hello',name:myNameStr,st:myPres()});
+}
+function claimHub(code,mode,tries){
+  tries=tries||0;
+  if(claiming||hubPeer)return;
+  claiming=true;roomCode=code;hubId=PREFIX+code;
+  const hp=new Peer(hubId);
+  let opened=false;
+  hp.on('open',()=>{
+    opened=true;claiming=false;hubPeer=hp;hubConns={};hubMembers={};hubSeen={};
+    setupHub(hp);inRoom=true;hubDown=false;codeEl.value=code;saveRoom(code);
+    if(hubConn&&!hubConn.local){try{hubConn.close()}catch(_){}}
+    linkLocal();
+    lobbyBusy(true);refreshStatus();afterRoster();
+  });
+  hp.on('disconnected',()=>setTimeout(()=>{try{if(!hp.destroyed&&hubPeer===hp)hp.reconnect()}catch(_){}},1500));
+  hp.on('error',e=>{
+    if(e.type==='unavailable-id'){
+      if(opened)return; // reconnecting: the server still holds our old registration, just keep trying
+      claiming=false;try{hp.destroy()}catch(_){}
+      if(mode==='create'){claimHub(randomCode(),'create');return}
+      if(mode==='resume'&&tries<10){setStatus('Waiting for the old room '+code+' to be released…');setTimeout(()=>claimHub(code,'resume',tries+1),1500);return}
+      if(mode==='resume'){setStatus('Room '+code+' is still held. Wait a few seconds and press Resume room again.');lobbyBusy(false)}
+      return; // 'migrate': another player already took over
+    }
+    if(!opened){claiming=false;try{hp.destroy()}catch(_){}}
+  });
+}
+
+// ---- my own connection to the room ----
+function peerError(e){
+  if(e.type==='peer-unavailable'){connecting=false;probeDead=true;return}
+  if(['network','server-error','socket-error','socket-closed'].includes(e.type))return;
+  setStatus('Connection problem ('+e.type+').');
+}
+function makePeer(cb){
+  if(peer&&!peer.destroyed&&myId){cb();return}
+  peer=new Peer();
+  let first=true;
+  peer.on('open',id=>{myId=id;if(first){first=false;cb()}});
+  peer.on('error',peerError);
+  peer.on('disconnected',()=>{const p=peer;setTimeout(()=>{try{if(p&&!p.destroyed)p.reconnect()}catch(_){}},1500)});
+}
+function connectHub(){
+  if(hubConn||connecting||!peer||peer.destroyed||!myId)return;
+  connecting=true;
+  const c=peer.connect(hubId,{reliable:true});
+  const to=setTimeout(()=>{if(!c.open){connecting=false;try{c.close()}catch(_){}}},9000);
+  c.on('open',()=>{
+    clearTimeout(to);connecting=false;
+    hubConn=c;hubDown=false;lastHubSeen=Date.now();
+    inRoom=true;saveRoom(roomCode);lobbyBusy(true);
+    c.send({t:'hello',name:myNameStr,st:myPres()});
+    refreshStatus();
+  });
+  c.on('data',d=>{
+    if(d&&d.t==='full'){setStatus('That room is full ('+MAX+' players max).');return}
+    onData(d);
+  });
+  const gone=()=>{clearTimeout(to);connecting=false;if(hubConn===c){hubConn=null;hubLost()}};
+  c.on('close',gone);c.on('error',gone);
+}
+// the hub disappeared (its page was closed or lost connection): keep playing, and let a player take over the room code
+function hubLost(){
+  if(!inRoom||hubDown)return;
+  hubDown=true;hubLostAt=Date.now();graceUntil=hubLostAt+12000;
+  setStatus('Lost the room server. Reconnecting… your match continues.');
+  clearTimeout(rejoinTimer);reconnectLoop();
+}
+function reconnectLoop(){
+  if(!inRoom||!hubDown)return;
+  const ids=[myId].concat(Object.keys(others)).sort();
+  const rank=ids.indexOf(myId);                       // lowest id tries first, the next one 3 s later, ...
+  if(!hubPeer&&Date.now()-hubLostAt>=rank*3000)claimHub(roomCode,'migrate');
+  connectHub();
+  rejoinTimer=setTimeout(reconnectLoop,2000);
+}
+// join (or come back to) a room by code. A match in progress is not interrupted: you watch until the round ends.
+function joinRoom(auto,fallbackCreate){
+  if(!libOk())return;
+  const code=cleanCode(codeEl.value);
+  if(!code){setStatus('Type the room code your friend sent you.');return}
+  lobbyBusy(true);setMyName();roomCode=code;codeEl.value=code;hubId=PREFIX+code;
+  const until=Date.now()+(fallbackCreate===true?9000:30000);
+  setStatus('Joining room '+code+'…');
+  makePeer(()=>joinLoop(code,fallbackCreate===true,until));
+}
+function joinLoop(code,fallbackCreate,until){
+  if(hubConn||hubPeer)return;
+  if(Date.now()>=until){
+    if(fallbackCreate){claimHub(code,'resume');return}
+    setStatus('No room with code '+code+' found. Check the code, or press Create room.');lobbyBusy(false);return;
+  }
+  connectHub();
+  clearTimeout(rejoinTimer);rejoinTimer=setTimeout(()=>joinLoop(code,fallbackCreate,until),2500);
+}
+function createRoom(forced){
+  if(!libOk())return;
+  lobbyBusy(true);setMyName();
+  const f=typeof forced==='string';
+  makePeer(()=>claimHub(f?forced:randomCode(),f?'resume':'create'));
+}
+
+// ---- keeping everything healthy ----
+let hubTimer=0;
+function heartbeat(){
+  if(!inRoom)return;
+  sendHub({t:'ping'});
+  const now=Date.now();
+  if(hubPeer){
+    hubBroadcast({t:'ping'});
+    if(++hubTick%3===0)hubBroadcast({t:'roster',list:hubRoster()});
+    for(const id in hubConns){
+      if(id!==myId&&now-(hubSeen[id]||now)>9000){const c=hubConns[id];try{c.close()}catch(_){}hubDrop(id,c)}
+    }
+  }else if(hubConn&&!hubDown&&now-lastHubSeen>9000){
+    try{hubConn.close()}catch(_){}
+    hubConn=null;hubLost();
+  }
+}
+setInterval(heartbeat,2000);
+// the page that runs the hub checks that the server still lists the room code (a silently dropped registration makes
+// the room "not found" for new players even though everyone inside is fine) and re-registers if not
+function healHub(){
+  const hp=hubPeer;if(!hp)return;
+  healFails++;
+  try{hp.disconnect()}catch(_){}
+  setTimeout(()=>{
+    try{
+      if(healFails>=3){healFails=0;hubPeer=null;try{hp.destroy()}catch(_){}claimHub(roomCode,'resume')}
+      else hp.reconnect();
+    }catch(_){}
+  },800);
+}
+function probeHub(){
+  if(!hubPeer||!peer||peer.destroyed||probeBusy)return;
+  probeBusy=true;probeDead=false;
+  const c=peer.connect(hubId,{metadata:{probe:1}});
+  let n=0;
+  const poll=setInterval(()=>{
+    n++;
+    if(probeDead){clearInterval(poll);probeBusy=false;try{c.close()}catch(_){}healHub()}
+    else if(c.open||n>30){clearInterval(poll);probeBusy=false;healFails=0;try{c.close()}catch(_){}}
+  },300);
+}
+setInterval(probeHub,12000);
+setInterval(()=>{ // reconnect to the matchmaking server whenever it dropped us
+  try{if(peer&&!peer.destroyed&&peer.disconnected)peer.reconnect()}catch(_){}
+  try{if(hubPeer&&!hubPeer.destroyed&&hubPeer.disconnected)hubPeer.reconnect()}catch(_){}
+},3000);
+addEventListener('pagehide',e=>{if(e.persisted)return;try{hubPeer&&hubPeer.destroy()}catch(_){}try{peer&&peer.destroy()}catch(_){}});
+savedRoom=loadRoom();
+if(savedRoom){codeEl.value=savedRoom.code;$('resume').textContent='Resume room '+savedRoom.code;$('resume').hidden=false}
+$('resume').addEventListener('click',()=>joinRoom(false,true));
 
 // ---- input ----
 function pressDir(d){
@@ -468,8 +615,8 @@ addEventListener('keyup',e=>{
 });
 addEventListener('blur',()=>{held.left=held.right=held.down=false;lastDir=0});
 msg.addEventListener('click',primary);
-$('create').addEventListener('click',createRoom);
-$('join').addEventListener('click',joinRoom);
+$('create').addEventListener('click',()=>createRoom());
+$('join').addEventListener('click',()=>joinRoom());
 $('ready').addEventListener('click',readyUp);
 document.querySelectorAll('.pad .b').forEach(b=>{
   const a=b.dataset.a;
@@ -532,7 +679,7 @@ function lineFx(n,cleared){
 }
 // Gray garbage rows: a small jolt when an attack arrives, a big shake + red flash when the rows push up.
 function incomingFx(n,from){
-  lastAttacker=(from&&others[from]&&others[from].name)||'';
+  lastAttacker=from&&others[from]?dn(from):'';
   shake=Math.max(shake,3+n);bump=Math.max(bump,3);hurt=Math.max(hurt,.4);
   beep(140,.15,'sawtooth',.07);
 }
@@ -583,7 +730,7 @@ function showWinner(list){
 }
 function showLoserResult(id){
   if(state==='play'||myState==='ready'||!myPlace)return;
-  const w=(others[id]&&others[id].name)||'Player';
+  const w=dn(id);
   const list=[w].concat(elimOrder.slice().reverse().map(e=>e.name));
   show(esc(w)+' wins!','You finished '+ord(myPlace)+'.<br><br>'+list.map((n,i)=>(i+1)+'. '+esc(n)).join('<br>')+'<br><br>Click or press Enter for a rematch');
 }
@@ -660,7 +807,7 @@ function drawOpps(){
     if(!o)continue;
     c.clearRect(0,0,200,400);
     const out=outSet.has(id)||o.st==='dead';
-    const txt=(o.name||'Player')+(out?' (out)':'');
+    const txt=dn(id)+(out?' (out)':'');
     if(e.lab.textContent!==txt)e.lab.textContent=txt;
     e.box.style.opacity=out?.45:1;
     const b=o.b;
