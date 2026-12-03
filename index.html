@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blockfall</title>
 <style>
-:root{--bg:#e9e6f0;--ink:#241f3a;--panel:#fbfaff;--grid:#e1ddee;--muted:#6a6485;--btn:#241f3a;--btnink:#fff}
+:root{--px:"Press Start 2P","Courier New",monospace;--body:"Chakra Petch","Trebuchet MS",system-ui,sans-serif;--bg:#e9e6f0;--ink:#241f3a;--panel:#fbfaff;--grid:#e1ddee;--muted:#6a6485;--btn:#241f3a;--btnink:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#15121f;--ink:#ece9f7;--panel:#1e1a2d;--grid:#2a2540;--muted:#9a93b8;--btn:#ece9f7;--btnink:#15121f}}
 html,body{margin:0;min-height:100%}
-body{background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;box-sizing:border-box;min-height:100vh}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;box-sizing:border-box;min-height:100vh}
 .lobby{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;max-width:520px;font-size:.9rem}
 .lobby input#name{width:120px}
 .lobby input{font:inherit;padding:8px 10px;width:100px;border:2px solid var(--ink);border-radius:6px;background:var(--panel);color:var(--ink);text-align:center}
 .lobby span{color:var(--muted);text-align:center;flex-basis:100%}
-button{font:inherit;font-weight:700;background:var(--btn);color:var(--btnink);border:0;border-radius:8px;padding:10px 16px;touch-action:manipulation;user-select:none;cursor:pointer}
+button{font-family:var(--px);font-size:.62rem;line-height:1.3;background:var(--btn);color:var(--btnink);border:0;border-radius:8px;padding:10px 16px;touch-action:manipulation;user-select:none;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--muted);outline-offset:2px}
 .game{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
 .board{position:relative}
@@ -21,38 +21,41 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 #board{height:min(58vh,600px);aspect-ratio:1/2;width:auto}
 .side{display:flex;flex-direction:column;gap:10px;width:120px}
 .box{background:var(--panel);border:3px solid var(--ink);border-radius:6px;padding:6px;text-align:center}
-.box b{display:block;font-size:1.2rem}
-.box small{color:var(--muted);display:block}
+.box b{display:block;font-family:var(--px);font-size:.85rem;margin-top:6px}
+.box small{color:var(--muted);display:block;font-family:var(--px);font-size:.5rem;letter-spacing:.04em;text-transform:uppercase}
 .box canvas{width:100%;border:0;background:transparent}
 #next,#hold{aspect-ratio:1}
 .opp canvas{aspect-ratio:1/2;background:var(--grid)}
 .opp small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#opps{display:grid;grid-template-columns:repeat(2,96px);gap:8px;align-content:start}
+#opps{display:grid;grid-template-columns:repeat(2,96px);gap:10px;align-content:start}
+.opp small{font-size:.55rem;color:var(--ink);text-transform:none}
+#board.danger{border-color:#e5484d;animation:dangerpulse .6s ease-in-out infinite alternate}
+@keyframes dangerpulse{from{box-shadow:0 0 0 rgba(229,72,77,0)}to{box-shadow:0 0 18px rgba(229,72,77,.9)}}
 #msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;background:color-mix(in srgb,var(--panel) 85%,transparent);border-radius:6px;cursor:pointer;padding:14px}
-#msg h1{margin:0;font-size:1.7rem}
-#msg p{margin:0;color:var(--muted);font-size:.9rem}
+#msg h1{margin:0;font-family:var(--px);font-size:1.15rem;line-height:1.5}
+#msg p{margin:0;color:var(--muted);font-size:.95rem;line-height:1.5}
 .pad{display:none;width:100%;max-width:420px;justify-content:space-between;align-items:center;padding:4px 8px;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .dpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:4px;grid-template-areas:". up ." "left . right" ". down ."}
 .dpad .up{grid-area:up}.dpad .left{grid-area:left}.dpad .right{grid-area:right}.dpad .down{grid-area:down}
 .acts{display:flex;gap:14px;align-items:center}
-.b{touch-action:none;display:flex;align-items:center;justify-content:center;font-size:1.4rem;padding:0;border-radius:14px;box-shadow:0 4px 0 color-mix(in srgb,var(--btn) 55%,#000);-webkit-tap-highlight-color:transparent}
+.b{touch-action:none;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;font-size:1.4rem;padding:0;border-radius:14px;box-shadow:0 4px 0 color-mix(in srgb,var(--btn) 55%,#000);-webkit-tap-highlight-color:transparent}
 .b:active{transform:translateY(3px);box-shadow:0 1px 0 color-mix(in srgb,var(--btn) 55%,#000)}
-.round{width:68px;height:68px;border-radius:50%;font-size:.8rem;letter-spacing:.04em}
-.round.big{width:86px;height:86px;font-size:.9rem}
+.round{width:68px;height:68px;border-radius:50%;font-family:var(--px);font-size:.6rem;letter-spacing:.04em}
+.round.big{width:86px;height:86px;font-size:.65rem}
 /* show the on-screen console only on touch devices (phones/tablets) */
 @media (hover:none) and (pointer:coarse){.pad{display:flex}#board{height:min(46vh,600px)}#opps{display:none}.kbhint{display:none}}
 #msg.win{background:color-mix(in srgb,var(--panel) 60%,transparent)}
 #msg.win h1{font-family:"Press Start 2P","Courier New",monospace;font-size:1.4rem;color:#f2c230;text-shadow:3px 3px 0 rgba(0,0,0,.6);animation:winpulse .8s ease-in-out infinite alternate}
-#msg.win .who{font-size:1.2rem;font-weight:700;color:var(--ink)}
+#msg.win .who{font-family:var(--px);font-size:.8rem;line-height:1.6;color:var(--ink)}
 @keyframes winpulse{from{transform:scale(1)}to{transform:scale(1.12)}}
 #board.glow{border-color:#f2c230;box-shadow:0 0 22px #f2c230aa}
 #fxc{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50;background:transparent;border:0;border-radius:0}
 [hidden]{display:none!important}
-@media (max-width:420px){.side{width:90px}.box b{font-size:1rem}}
+@media (max-width:420px){.side{width:90px}.box b{font-size:.65rem}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -70,7 +73,7 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
     <div id="msg"><h1>Blockfall</h1><p><span class="kbhint">← → move · ↑ rotate · ↓ soft drop<br>Space hard drop · Shift hold · M sound · P pause<br></span>Tap here or press Enter to start</p></div>
   </div>
   <div class="side">
-    <div class="box"><small>Hold (Shift)</small><canvas id="hold" width="120" height="120"></canvas></div>
+    <div class="box"><small>Hold</small><canvas id="hold" width="120" height="120"></canvas></div>
     <div class="box"><small>Next</small><canvas id="next" width="120" height="120"></canvas></div>
     <div class="box"><small>Score</small><b id="score">0</b></div>
     <div class="box"><small>Lines</small><b id="lines">0</b></div>
@@ -105,7 +108,7 @@ let peer=null,isHost=false,battle=false,myState='idle',lastSync=0,roomCode='',el
 // ---- key hold tuning (milliseconds) ----
 // DAS: wait before a held left/right starts sliding. ARR: time per cell while sliding.
 // SOFT: time per cell while down is held. Lower numbers = faster.
-const DAS=120,ARR=70,SOFT=80;
+const DAS=120,ARR=50,SOFT=60;
 const held={left:false,right:false,down:false};
 let lastDir=0,dasT=0,arrT=0,downT=0;
 
@@ -124,7 +127,7 @@ function hit(m,x,y){
 function newGame(seed){
   rng=seed!=null?seeded(seed):Math.random;
   board=Array.from({length:ROWS},()=>Array(COLS).fill(null));
-  score=0;lines=0;level=1;pending=0;bag=[];holdT=null;combo=-1;parts=[];popups=[];fxRows=[];shake=0;next=mk(draw7());spawn();hud();drawHold();
+  score=0;lines=0;level=1;pending=0;bag=[];holdT=null;combo=-1;parts=[];popups=[];fxRows=[];shake=0;hurt=0;bump=0;lastAttacker='';next=mk(draw7());spawn();hud();drawHold();
 }
 function spawn(){cur=next;next=mk(draw7());canHold=true;if(hit(cur.m,cur.x,cur.y))die();drawNext();drawHold()}
 function holdPiece(){
@@ -198,7 +201,7 @@ function lock(){
       const gap=Math.floor(Math.random()*COLS);
       board.shift();board.push(Array.from({length:COLS},(_,k)=>k===gap?null:'G'));
     }
-    pending=0;
+    garbageFx(pending);pending=0;
   }
   hud();acc=0;
   if(topped){die();return}
@@ -247,7 +250,7 @@ function aliveOpps(){return [...roundIds].filter(id=>others[id]&&!outSet.has(id)
 function checkWin(){if(battle&&state==='play'&&roundIds.size>0&&aliveOpps().length===0)win()}
 function sendGarbage(n){
   const t=aliveOpps();if(!t.length)return;
-  const to=t[Math.floor(Math.random()*t.length)],o={t:'g',n,to};
+  const to=t[Math.floor(Math.random()*t.length)],o={t:'g',n,to,from:myId};
   if(isHost)sendTo(to,o);else sendTo(hostId,o);
 }
 function refreshStatus(){
@@ -263,12 +266,17 @@ function syncOppDom(){
     if(!oppEls[id]){
       const box=document.createElement('div');box.className='box opp';
       const lab=document.createElement('small');
-      const cv=document.createElement('canvas');cv.width=120;cv.height=240;
+      const cv=document.createElement('canvas');cv.width=200;cv.height=400;
       box.append(lab,cv);wrap.appendChild(box);
       oppEls[id]={box,lab,ctx:cv.getContext('2d')};
     }
   }
-  wrap.hidden=Object.keys(others).length===0;
+  const n=Object.keys(others).length;
+  // fewer opponents = bigger boards (sizes are a fraction of your own board height)
+  const cfg=n<=1?[1,.40]:n===2?[2,.30]:n<=4?[2,.225]:[3,.225];
+  wrap.style.gridTemplateColumns='repeat('+cfg[0]+',var(--ow))';
+  wrap.style.setProperty('--ow','calc(min(58vh,600px)*'+cfg[1]+')');
+  wrap.hidden=n===0;
 }
 function enterLobby(){
   $('ready').hidden=false;state='over';
@@ -387,8 +395,8 @@ function onData(from,d){
   }else if(d.t==='start'&&!isHost&&myState==='ready'&&typeof d.seed==='number'&&Array.isArray(d.ids)&&d.ids.every(x=>typeof x==='string')){
     begin(d.seed,d.ids);
   }else if(d.t==='g'){
-    if(isHost&&d.to&&d.to!==myId){sendTo(d.to,{t:'g',n:d.n,to:d.to});return}
-    if(state==='play'){pending+=Math.max(0,Math.min(+d.n||0,8));hud()}
+    if(isHost&&d.to&&d.to!==myId){sendTo(d.to,{t:'g',n:d.n,to:d.to,from:from});return}
+    if(state==='play'){const n=Math.max(0,Math.min(+d.n||0,8));pending+=n;hud();if(n)incomingFx(n,d.from)}
   }
 }
 function checkStart(){
@@ -493,7 +501,7 @@ document.querySelectorAll('.pad .b').forEach(b=>{
 // Font for the DOUBLE / TRIPLE / TETRIS! / COMBO text. Needs internet the first time; falls back to Courier New.
 const FX_FONT='"Press Start 2P","Courier New",monospace';
 if(document.fonts&&document.fonts.load)document.fonts.load('20px "Press Start 2P"');
-let combo=-1,shake=0,fxRows=[],parts=[],popups=[],muted=false,actx=null;
+let danger=false,lastBeat=0,combo=-1,shake=0,hurt=0,bump=0,lastAttacker='',fxRows=[],parts=[],popups=[],muted=false,actx=null;
 function beep(freq,dur,type,vol){
   if(muted)return;
   try{
@@ -522,7 +530,19 @@ function lineFx(n,cleared){
   beep(base*Math.pow(1.0595,Math.min(combo,8)*2),.18,'square');
   if(n===4)setTimeout(()=>beep(base*1.5,.25,'triangle',.08),90);
 }
+// Gray garbage rows: a small jolt when an attack arrives, a big shake + red flash when the rows push up.
+function incomingFx(n,from){
+  lastAttacker=(from&&others[from]&&others[from].name)||'';
+  shake=Math.max(shake,3+n);bump=Math.max(bump,3);hurt=Math.max(hurt,.4);
+  beep(140,.15,'sawtooth',.07);
+}
+function garbageFx(rows){
+  shake=Math.max(shake,8+Math.min(rows,6)*2);bump=Math.max(bump,6+Math.min(rows,6)*2);hurt=1;
+  popups.push({text:(lastAttacker?lastAttacker+' ':'')+'+'+rows,t:0,color:'#e5484d',big:false,off:0});
+  beep(80,.28,'sawtooth',.09);setTimeout(()=>beep(55,.25,'square',.07),80);
+}
 function updateFx(dt){
+  hurt=Math.max(0,hurt-dt/450);bump=Math.max(0,bump-dt*0.025);
   shake=Math.max(0,shake-dt*0.03);
   fxRows.forEach(f=>f.t+=dt);fxRows=fxRows.filter(f=>f.t<350);
   parts.forEach(p=>{p.life+=dt;p.vy+=600*dt/1000;p.x+=p.vx*dt/1000;p.y+=p.vy*dt/1000});
@@ -530,6 +550,13 @@ function updateFx(dt){
   popups.forEach(p=>p.t+=dt);popups=popups.filter(p=>p.t<1300);
 }
 function drawFx(){
+  if(danger){ // red pulse at the top of YOUR board when your stack is nearly at the top
+    const a=.14+.12*Math.sin(performance.now()/180);
+    const g=ctx.createLinearGradient(0,0,0,150);
+    g.addColorStop(0,'rgba(229,72,77,'+a+')');g.addColorStop(1,'rgba(229,72,77,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,COLS*S,150);
+  }
+  if(hurt>0){ctx.fillStyle='rgba(229,72,77,'+(hurt*0.35)+')';ctx.fillRect(0,0,COLS*S,ROWS*S)}
   fxRows.forEach(f=>{ctx.fillStyle='rgba(255,255,255,'+(0.85*(1-f.t/350))+')';ctx.fillRect(0,f.y*S,COLS*S,S)});
   parts.forEach(p=>{ctx.globalAlpha=1-p.life/p.max;ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s)});
   ctx.globalAlpha=1;
@@ -551,7 +578,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const ord=n=>n+((n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));
 function showWinner(list){
   msg.classList.add('win');
-  msg.innerHTML='<h1>WINNER!</h1><p class="who">'+esc(myNameStr||'You')+'</p><p>Last player standing</p><p>'+list.map((n,i)=>(i+1)+'. '+esc(n)).join('<br>')+'</p><p>Click or press Enter for a rematch</p>';
+  msg.innerHTML='<h1>WINNER!</h1><p class="who">👑 '+esc(myNameStr||'You')+' 👑</p><p>Last player standing</p><p>'+list.map((n,i)=>(i+1)+'. '+esc(n)).join('<br>')+'</p><p>Click or press Enter for a rematch</p>';
   msg.style.display='flex';
 }
 function showLoserResult(id){
@@ -609,7 +636,7 @@ function fxLoop(t){
 // ---- drawing ----
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
 function cell(c,x,y,t,size,alpha){
-  const e=size>20?3:1;
+  const e=size>=24?3:size>=20?2:1;
   c.globalAlpha=alpha||1;
   c.fillStyle=COL[t];c.fillRect(x,y,size,size);
   c.fillStyle='rgba(255,255,255,.35)';c.fillRect(x,y,size,e);c.fillRect(x,y,e,size);
@@ -631,18 +658,20 @@ function drawOpps(){
   for(const id in oppEls){
     const e=oppEls[id],o=others[id],c=e.ctx;
     if(!o)continue;
-    c.clearRect(0,0,120,240);
+    c.clearRect(0,0,200,400);
     const out=outSet.has(id)||o.st==='dead';
     const txt=(o.name||'Player')+(out?' (out)':'');
     if(e.lab.textContent!==txt)e.lab.textContent=txt;
     e.box.style.opacity=out?.45:1;
     const b=o.b;
     if(typeof b!=='string'||b.length!==200)continue;
-    for(let i=0;i<200;i++){const t=b[i];if(COL[t])cell(c,(i%10)*12,Math.floor(i/10)*12,t,12)}
+    for(let i=0;i<200;i++){const t=b[i];if(COL[t])cell(c,(i%10)*20,Math.floor(i/10)*20,t,20)}
   }
 }
 function render(){
   ctx.clearRect(0,0,300,600);
+  const bEl=$('board');
+  bEl.style.transform=bump>0?'translate('+((Math.random()-.5)*bump*2)+'px,'+((Math.random()-.5)*bump*2)+'px)':'';
   ctx.save();
   if(shake>0)ctx.translate((Math.random()-.5)*shake*2,(Math.random()-.5)*shake*2);
   ctx.strokeStyle=css('--grid');ctx.lineWidth=1;ctx.beginPath();
@@ -662,6 +691,10 @@ function render(){
 function loop(t){
   const dt=Math.min(t-last,100);last=t;
   updateFx(dt);
+  const topRow=state==='play'?board.findIndex(r=>r.some(Boolean)):-1;
+  danger=topRow>=0&&topRow<=5; // a block in the top 6 rows
+  $('board').classList.toggle('danger',danger);
+  if(danger&&t-lastBeat>900){lastBeat=t;beep(196,.12,'sine',.05)} // quiet heartbeat; delete this line to remove it
   if(state==='play'){
     // held left/right: wait DAS, then slide one cell every ARR
     const dir=lastDir;
