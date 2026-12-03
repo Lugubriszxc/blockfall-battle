@@ -10,6 +10,7 @@
 html,body{margin:0;min-height:100%}
 body{background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;box-sizing:border-box;min-height:100vh}
 .lobby{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;max-width:520px;font-size:.9rem}
+.lobby input#name{width:120px}
 .lobby input{font:inherit;padding:8px 10px;width:100px;border:2px solid var(--ink);border-radius:6px;background:var(--panel);color:var(--ink);text-align:center}
 .lobby span{color:var(--muted);text-align:center;flex-basis:100%}
 button{font:inherit;font-weight:700;background:var(--btn);color:var(--btnink);border:0;border-radius:8px;padding:10px 16px;touch-action:manipulation;user-select:none;cursor:pointer}
@@ -50,6 +51,7 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 </head>
 <body>
 <div class="lobby">
+  <input id="name" maxlength="12" placeholder="your name" aria-label="Your name" autocomplete="off">
   <input id="code" maxlength="8" placeholder="room code" aria-label="Room code" autocomplete="off">
   <button id="create">Create room</button>
   <button id="join">Join room</button>
@@ -86,7 +88,7 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 const COLS=10,ROWS=20,S=30;
 const $=id=>document.getElementById(id);
 const ctx=$('board').getContext('2d'),nctx=$('next').getContext('2d'),hctx=$('hold').getContext('2d');
-const msg=$('msg'),statusEl=$('status'),codeEl=$('code');
+const msg=$('msg'),statusEl=$('status'),codeEl=$('code'),nameEl=$('name');
 const SH={I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],O:[[1,1],[1,1]],T:[[0,1,0],[1,1,1],[0,0,0]],S:[[0,1,1],[1,1,0],[0,0,0]],Z:[[1,1,0],[0,1,1],[0,0,0]],J:[[1,0,0],[1,1,1],[0,0,0]],L:[[0,0,1],[1,1,1],[0,0,0]]};
 const COL={I:'#2bb8d9',O:'#f2c230',T:'#a05ad6',S:'#4cb85a',Z:'#e5484d',J:'#3f6ad8',L:'#ef8a2b',G:'#7b7790'};
 let board,cur,next,holdT=null,canHold=true,bag=[],score,lines,level,pending=0,state='ready',acc=0,last=0,rng=Math.random;
@@ -191,12 +193,27 @@ const interval=()=>Math.max(90,820-(level-1)*70);
 // Everyone connects to the host. Boards and garbage are relayed through the host.
 const PREFIX='blockfall-',MAX=6;
 const cleanCode=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8);
-let myId=null,hostId=null,conns={},others={},roundIds=new Set(),outSet=new Set(),nameCounter=1;
+let myNameStr='',myId=null,hostId=null,conns={},others={},roundIds=new Set(),outSet=new Set(),nameCounter=1;
 const oppEls={};
+// ---- player names ----
+function cleanName(s){return String(s||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,12)}
+try{nameEl.value=localStorage.getItem('blockfallName')||''}catch(_){}
+function setMyName(){
+  const n=cleanName(nameEl.value);
+  myNameStr=n||(isHost?'Player 1':'Player');
+  try{localStorage.setItem('blockfallName',n)}catch(_){}
+}
+function uniqueName(n,exceptId){
+  const taken=new Set([myNameStr.toLowerCase()]);
+  for(const id in others)if(id!==exceptId&&others[id].name)taken.add(others[id].name.toLowerCase());
+  if(!taken.has(n.toLowerCase()))return n;
+  for(let k=2;k<50;k++){const c=n.slice(0,10)+' '+k;if(!taken.has(c.toLowerCase()))return c}
+  return n;
+}
 // others: id -> {name, st, b, ln} for every player except me
 function setStatus(s){statusEl.textContent=s}
 function libOk(){if(typeof Peer==='undefined'){setStatus('Could not load the connection library. Battle needs an internet connection.');return false}return true}
-function lobbyBusy(b){$('create').hidden=b;$('join').hidden=b;codeEl.disabled=b}
+function lobbyBusy(b){$('create').hidden=b;$('join').hidden=b;codeEl.disabled=b;nameEl.disabled=b}
 function sendTo(id,o){const c=conns[id];if(c&&c.open)c.send(o)}
 function broadcast(o,exceptId){for(const id in conns)if(id!==exceptId)sendTo(id,o)}
 function sendP(p){
@@ -206,7 +223,7 @@ function sendP(p){
 }
 const myPres=()=>myState==='play'?'play':myState==='ready'?'ready':'idle';
 function rosterList(){
-  return [{id:myId,name:'Player 1',st:myPres()}].concat(Object.keys(others).map(id=>({id,name:others[id].name,st:others[id].st})));
+  return [{id:myId,name:myNameStr||'Player 1',st:myPres()}].concat(Object.keys(others).map(id=>({id,name:others[id].name,st:others[id].st})));
 }
 function sendRoster(){broadcast({t:'roster',list:rosterList()})}
 function aliveOpps(){return [...roundIds].filter(id=>others[id]&&!outSet.has(id))}
@@ -220,7 +237,7 @@ function refreshStatus(){
   if(!battle)return;
   const ids=Object.keys(others);
   const ready=ids.filter(id=>others[id].st==='ready').length+(myState==='ready'?1:0);
-  setStatus('Room '+roomCode+': '+(ids.length+1)+' players ('+ready+' ready). '+(isHost?'The match starts when everyone is ready.':'Waiting for everyone to be ready.'));
+  setStatus('Room '+roomCode+' (you are '+(myNameStr||'Player')+'): '+(ids.length+1)+' players ('+ready+' ready). '+(isHost?'The match starts when everyone is ready.':'Waiting for everyone to be ready.'));
 }
 function syncOppDom(){
   const wrap=$('opps');
@@ -242,7 +259,7 @@ function enterLobby(){
 }
 function createRoom(){
   if(!libOk())return;
-  lobbyBusy(true);isHost=true;
+  lobbyBusy(true);isHost=true;setMyName();
   const code=Math.random().toString(36).slice(2,7);
   peer=new Peer(PREFIX+code);
   peer.on('open',id=>{myId=id;hostId=id;roomCode=code;codeEl.value=code;setStatus('Room '+code+': send this code to up to '+(MAX-1)+' friends and wait for them to join…')});
@@ -283,14 +300,14 @@ function joinRoom(){
   if(!libOk())return;
   const code=cleanCode(codeEl.value);
   if(!code){setStatus('Type the room code your friend sent you.');return}
-  lobbyBusy(true);isHost=false;roomCode=code;codeEl.value=code;
+  lobbyBusy(true);isHost=false;setMyName();roomCode=code;codeEl.value=code;
   hostId=PREFIX+code;
   setStatus('Joining room '+code+'…');
   peer=new Peer();
   peer.on('open',id=>{
     myId=id;
     const c=peer.connect(hostId,{reliable:true});
-    c.on('open',()=>{conns[hostId]=c;battle=true;enterLobby();setStatus('Connected to room '+code+'. Press Ready when you are.')});
+    c.on('open',()=>{conns[hostId]=c;battle=true;c.send({t:'hello',name:cleanName(nameEl.value)});enterLobby();setStatus('Connected to room '+code+'. Press Ready when you are.')});
     c.on('data',d=>{
       if(d&&d.t==='full'){setStatus('That room is full ('+MAX+' players max).');return}
       onData(hostId,d);
@@ -315,7 +332,8 @@ function applyRoster(list){
   if(!Array.isArray(list))return;
   const ids=new Set();
   list.forEach(e=>{
-    if(!e||typeof e.id!=='string'||e.id===myId)return;
+    if(!e||typeof e.id!=='string')return;
+    if(e.id===myId){if(e.name)myNameStr=String(e.name).slice(0,12);return}
     ids.add(e.id);
     if(!others[e.id])others[e.id]={st:typeof e.st==='string'?e.st.slice(0,8):'idle',b:null,ln:0};
     others[e.id].name=String(e.name||'Player').slice(0,12);
@@ -332,6 +350,11 @@ function cleanP(q){
 }
 function onData(from,d){
   if(!d||typeof d!=='object')return;
+  if(d.t==='hello'&&isHost&&others[from]){
+    const n=cleanName(d.name);
+    if(n)others[from].name=uniqueName(n,from);
+    sendRoster();syncOppDom();refreshStatus();return;
+  }
   if(d.t==='p'&&d.p&&typeof d.p==='object'){
     const id=isHost?from:d.id;
     if(!others[id])return;
@@ -394,7 +417,7 @@ function releaseDir(d){
   }
 }
 addEventListener('keydown',e=>{
-  if(e.target.tagName==='INPUT'){if(e.key==='Enter')joinRoom();return}
+  if(e.target.tagName==='INPUT'){if(e.key==='Enter'&&e.target.id==='code')joinRoom();return}
   const k=e.key;
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(k))e.preventDefault();
   if(k==='Enter'){primary();return}
