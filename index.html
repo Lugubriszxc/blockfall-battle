@@ -94,7 +94,7 @@ let peer=null,conn=null,isHost=false,battle=false,opp=null,myState='idle',startS
 // ---- key hold tuning (milliseconds) ----
 // DAS: wait before a held left/right starts sliding. ARR: time per cell while sliding.
 // SOFT: time per cell while down is held. Lower numbers = faster.
-const DAS=120,ARR=50,SOFT=60;
+const DAS=120,ARR=80,SOFT=90;
 const held={left:false,right:false,down:false};
 let lastDir=0,dasT=0,arrT=0,downT=0;
 
