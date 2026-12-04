@@ -10,11 +10,9 @@
 html,body{margin:0;min-height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;box-sizing:border-box;min-height:100vh}
 .lobby{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;max-width:520px;font-size:.9rem}
-.lobby input#name{width:120px}
-.lobby input{font:inherit;padding:8px 10px;width:100px;border:2px solid var(--ink);border-radius:6px;background:var(--panel);color:var(--ink);text-align:center}
 .lobby span{color:var(--muted);text-align:center;flex-basis:100%}
 button{font-family:var(--px);font-size:.62rem;line-height:1.3;background:var(--btn);color:var(--btnink);border:0;border-radius:8px;padding:10px 16px;touch-action:manipulation;user-select:none;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:3px solid var(--muted);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--muted);outline-offset:2px}
 .game{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
 .board{position:relative}
 canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-radius:6px}
@@ -42,7 +40,6 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 .b:active{transform:translateY(3px);box-shadow:0 1px 0 color-mix(in srgb,var(--btn) 55%,#000)}
 .round{width:68px;height:68px;border-radius:50%;font-family:var(--px);font-size:.6rem;letter-spacing:.04em}
 .round.big{width:86px;height:86px;font-size:.65rem}
-/* show the on-screen console only on touch devices (phones/tablets) */
 @media (hover:none) and (pointer:coarse){.pad{display:flex}#board{height:min(46vh,600px)}#opps{display:none}.kbhint{display:none}}
 #msg.win{background:color-mix(in srgb,var(--panel) 60%,transparent)}
 #msg.win h1{font-family:"Press Start 2P","Courier New",monospace;font-size:1.4rem;color:#f2c230;text-shadow:3px 3px 0 rgba(0,0,0,.6);animation:winpulse .8s ease-in-out infinite alternate}
@@ -52,21 +49,104 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 #fxc{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50;background:transparent;border:0;border-radius:0}
 [hidden]{display:none!important}
 @media (max-width:420px){.side{width:90px}.box b{font-size:.65rem}}
+/* start lobby */
+#home{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;padding:28px 16px;box-sizing:border-box}
+.hwrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+.hwrap header{text-align:center}
+.hwrap h1{font-family:var(--px);font-size:clamp(1.6rem,5vw,2.6rem);margin:0 0 10px}
+.sub{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
+@media (max-width:760px){.cols{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:20px}
+.card{background:var(--panel);border:3px solid var(--ink);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.card h2{margin:0;font-family:var(--px);font-size:.75rem;line-height:1.5;text-transform:uppercase;letter-spacing:.04em}
+.card .hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.card .hd small{color:var(--muted);font-size:.95rem}
+.tall{min-height:min(60vh,520px)}
+.row{display:flex;gap:10px;align-items:stretch}
+.row>*{min-width:0}
+.row.end{justify-content:flex-end}
+#home input{font:inherit;font-size:1.1rem;padding:13px 14px;border:3px solid var(--ink);border-radius:8px;background:var(--panel);color:var(--ink);box-sizing:border-box;flex:1;width:100%}
+#hcode,#mcode{text-align:center;letter-spacing:.12em;text-transform:lowercase}
+#home button{font-size:.7rem;padding:14px 18px}
+#home button.big{font-size:.85rem;padding:20px 16px;border-radius:10px}
+#home button.alt{background:transparent;color:var(--ink);border:3px solid var(--ink)}
+#home button.ghost{background:transparent;color:var(--ink);border:3px solid var(--grid)}
+#home button:disabled{opacity:.4;cursor:not-allowed}
+.or,.hint{margin:0;color:var(--muted);font-size:.95rem;line-height:1.45}
+.note{margin:0;color:var(--muted);font-size:.95rem;line-height:1.5;padding:0 4px}
+.rooms{display:flex;flex-direction:column;gap:10px;overflow:auto;max-height:min(60vh,520px)}
+.room{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border:3px solid var(--grid);border-radius:8px}
+.room .info{display:flex;flex-direction:column;gap:4px;min-width:0}
+.room b{font-size:1.15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room small{color:var(--muted);font-size:.95rem}
+.room button{flex:none}
+.empty{color:var(--muted);font-size:1rem;line-height:1.5;text-align:center;padding:40px 12px;display:flex;flex-direction:column;gap:8px}
+.empty b{color:var(--ink);font-size:1.15rem}
+#modal{position:fixed;inset:0;z-index:70;background:rgba(10,8,20,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg{background:var(--panel);border:3px solid var(--ink);border-radius:12px;padding:24px;width:100%;max-width:440px;display:flex;flex-direction:column;gap:16px}
+.dlg h2{margin:0;font-family:var(--px);font-size:.95rem;line-height:1.5}
+.opt{display:flex;gap:14px;align-items:center;padding:14px 16px;border:3px solid var(--grid);border-radius:8px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--ink)}
+.opt input{flex:none!important;width:22px!important;height:22px;margin:0;padding:0;accent-color:var(--ink)}
+.opt span{display:flex;flex-direction:column;gap:3px}
+.opt b{font-size:1.1rem}
+.opt small{color:var(--muted);font-size:.95rem}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
+<div id="home">
+  <div class="hwrap">
+    <header>
+      <h1>Blockfall</h1>
+      <p class="sub">Falling blocks. Play alone, or battle up to 10 players.</p>
+    </header>
+    <div class="cols">
+      <section class="col">
+        <div class="card">
+          <h2>Your name</h2>
+          <input id="hname" maxlength="12" placeholder="Type your name" aria-label="Your name" autocomplete="off">
+        </div>
+        <div class="card">
+          <h2>Choose how to play</h2>
+          <button id="hsolo" class="big">▶ Play solo</button>
+          <button id="hcreate" class="big alt">＋ Create a room</button>
+          <p class="or">Got a code from a friend? Join their private room:</p>
+          <div class="row">
+            <input id="hcode" maxlength="8" placeholder="Room code" aria-label="Room code" autocomplete="off">
+            <button id="hjoin">Join</button>
+          </div>
+        </div>
+      </section>
+      <section class="col">
+        <div class="card tall">
+          <div class="hd"><h2>Public rooms</h2><small id="online"></small></div>
+          <div id="rooms" class="rooms"><div class="empty"><b>Connecting to the lobby…</b></div></div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="modal" hidden>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mt">
+      <h2 id="mt">Create a room</h2>
+      <label class="opt"><input type="radio" name="vis" value="public" checked><span><b>Public room</b><small>Shown in the lobby list. Anyone can join.</small></span></label>
+      <label class="opt"><input type="radio" name="vis" value="private"><span><b>Private room</b><small>Not listed. Friends join with a code.</small></span></label>
+      <div id="privbox" hidden>
+        <div class="row"><input id="mcode" readonly aria-label="Room code"><button id="mgen">Generate code</button></div>
+        <p class="hint">Send this code to your friends. They type it under “Join a private room”.</p>
+      </div>
+      <div class="row end"><button id="mcancel" class="ghost">Cancel</button><button id="mok">Confirm</button></div>
+    </div>
+  </div>
+</div>
 <div class="lobby">
-  <input id="name" maxlength="12" placeholder="your name" aria-label="Your name" autocomplete="off">
-  <input id="code" maxlength="8" placeholder="room code" aria-label="Room code" autocomplete="off">
-  <button id="create">Create room</button>
-  <button id="join">Join room</button>
-  <button id="resume" hidden>Resume room</button>
   <button id="ready" hidden>Ready</button>
-  <span id="status">Practice solo, or create a room and send the code to friends (up to 10 players).</span>
+  <button id="menu">Menu</button>
+  <span id="status">Solo practice. Press Menu to create or join a room.</span>
 </div>
 <div class="game">
   <div class="board">
@@ -99,7 +179,7 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
 const COLS=10,ROWS=20,S=30;
 const $=id=>document.getElementById(id);
 const ctx=$('board').getContext('2d'),nctx=$('next').getContext('2d'),hctx=$('hold').getContext('2d');
-const msg=$('msg'),statusEl=$('status'),codeEl=$('code'),nameEl=$('name');
+const msg=$('msg'),statusEl=$('status'),codeEl=$('hcode'),nameEl=$('hname');
 const SH={I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],O:[[1,1],[1,1]],T:[[0,1,0],[1,1,1],[0,0,0]],S:[[0,1,1],[1,1,0],[0,0,0]],Z:[[1,1,0],[0,1,1],[0,0,0]],J:[[1,0,0],[1,1,1],[0,0,0]],L:[[0,0,1],[1,1,1],[0,0,0]]};
 const COL={I:'#2bb8d9',O:'#f2c230',T:'#a05ad6',S:'#4cb85a',Z:'#e5484d',J:'#3f6ad8',L:'#ef8a2b',G:'#7b7790'};
 let board,cur,next,holdT=null,canHold=true,bag=[],score,lines,level,pending=0,state='ready',acc=0,last=0,rng=Math.random;
@@ -107,8 +187,6 @@ let board,cur,next,holdT=null,canHold=true,bag=[],score,lines,level,pending=0,st
 let peer=null,isHost=false,battle=false,myState='idle',lastSync=0,roomCode='',elimOrder=[],myPlace=0;
 
 // ---- key hold tuning (milliseconds) ----
-// DAS: wait before a held left/right starts sliding. ARR: time per cell while sliding.
-// SOFT: time per cell while down is held. Lower numbers = faster.
 const DAS=120,ARR=80,SOFT=90;
 const held={left:false,right:false,down:false};
 let lastDir=0,dasT=0,arrT=0,downT=0;
@@ -210,22 +288,20 @@ function lock(){
 }
 const interval=()=>Math.max(90,820-(level-1)*70);
 
-// ---- networking: everyone is a player, and ONE page also runs the "hub" that owns the room code ----
-// The hub relays messages. If the hub's page closes, another player takes over the SAME room code automatically
-// and the match carries on. New or returning players can join with the code at any time and watch until the round ends.
-//max players
-const PREFIX='blockfall-',MAX=10;
-const cleanCode=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8);
-const randomCode=()=>Math.random().toString(36).slice(2,7);
-let savedRoom=null,myNameStr='',myId=null,hubId='',inRoom=false;
+// ---- multiplayer (PeerJS, works anywhere: local file, your own hosting) ----
+// Everyone is a player, and ONE page also runs the "hub" that owns the room code and relays messages.
+// If the hub's page closes, another player takes over the SAME room code and the match carries on.
+const PREFIX='blockfall-',MAX=10,DIR='blockfall-directory';
+const cleanCode=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8);
+const CODE_CH='abcdefghjkmnpqrstuvwxyz23456789';
+const genCode=()=>Array.from({length:5},()=>CODE_CH[Math.floor(Math.random()*CODE_CH.length)]).join('');
+let myNameStr='Player',myId=null,hubId='',inRoom=false,roomPublic=false;
 let hubConn=null,hubDown=false,connecting=false,claiming=false;
 let hubPeer=null,hubConns={},hubMembers={},hubSeen={},hubTick=0;
 let others={},roundIds=new Set(),outSet=new Set();
 let lastHubSeen=0,hubLostAt=0,graceUntil=0,rejoinTimer=null,probeBusy=false,probeDead=false,healFails=0;
 const oppEls={};
-// others: id -> {name, st, b, ln} for every other player in the room
 
-// ---- player names ----
 function cleanName(s){return String(s||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,12)}
 try{nameEl.value=localStorage.getItem('blockfallName')||''}catch(_){}
 function setMyName(){
@@ -233,7 +309,6 @@ function setMyName(){
   myNameStr=n||'Player';
   try{localStorage.setItem('blockfallName',n)}catch(_){}
 }
-// display name: duplicates get a number, decided the same way on every screen (lowest id keeps the plain name)
 function rawName(id){return id===myId?myNameStr:((others[id]&&others[id].name)||'Player')}
 function dn(id){
   const base=rawName(id);
@@ -241,20 +316,9 @@ function dn(id){
   const k=same.indexOf(id);
   return k>0?base.slice(0,10)+' '+(k+1):base;
 }
-
 function setStatus(s){statusEl.textContent=s}
-function libOk(){if(typeof Peer==='undefined'){setStatus('Could not load the connection library. Battle needs an internet connection.');return false}return true}
-function lobbyBusy(b){$('create').hidden=b;$('join').hidden=b;$('resume').hidden=b||!savedRoom;codeEl.disabled=b;nameEl.disabled=b}
-function saveRoom(code){try{localStorage.setItem('blockfallRoom',JSON.stringify({code,t:Date.now()}))}catch(_){}}
-function loadRoom(){
-  try{
-    const r=JSON.parse(localStorage.getItem('blockfallRoom')||'null');
-    if(r&&typeof r.code==='string'&&Date.now()-r.t<3*3600*1000)return r;
-  }catch(_){}
-  return null;
-}
+function libOk(){if(typeof Peer==='undefined'){setStatus('Could not load the connection library (PeerJS). Multiplayer needs an internet connection.');showHome();return false}return true}
 
-// ---- messages from me to the room (through the hub) ----
 function sendHub(o){if(hubConn&&hubConn.open)hubConn.send(o)}
 function sendP(p){if(inRoom)sendHub({t:'p',p})}
 const myPres=()=>myState==='play'?'play':myState==='ready'?'ready':'idle';
@@ -266,10 +330,10 @@ function sendGarbage(n){
 }
 function refreshStatus(){
   if(!inRoom||hubDown)return;
-  const ids=Object.keys(others);
-  if(!ids.length){setStatus('Room '+roomCode+': waiting for players to join with this code…');return}
+  const ids=Object.keys(others),vis=roomPublic?'public':'private';
+  if(!ids.length){setStatus('Room '+roomCode+' ('+vis+'): waiting for players to join'+(roomPublic?' from the lobby':' with this code')+'…');return}
   const ready=ids.filter(id=>others[id].st==='ready').length+(myState==='ready'?1:0);
-  setStatus('Room '+roomCode+' (you are '+dn(myId)+'): '+(ids.length+1)+' players ('+ready+' ready). The round starts when everyone is ready.');
+  setStatus('Room '+roomCode+' ('+vis+', you are '+dn(myId)+'): '+(ids.length+1)+' players ('+ready+' ready). The round starts when everyone is ready.');
 }
 function syncOppDom(){
   const wrap=$('opps');
@@ -284,7 +348,6 @@ function syncOppDom(){
     }
   }
   const n=Object.keys(others).length;
-  // fewer opponents = bigger boards (sizes are a fraction of your own board height)
   const cfg=n<=1?[1,.40]:n===2?[2,.30]:n<=4?[2,.225]:[3,.225];
   wrap.style.gridTemplateColumns='repeat('+cfg[0]+',var(--ow))';
   wrap.style.setProperty('--ow','calc(min(58vh,600px)*'+cfg[1]+')');
@@ -294,7 +357,6 @@ function enterLobby(){
   $('ready').hidden=false;state='over';
   show('Connected','Press Ready to start the match.');
 }
-// called whenever the list of players changes
 function afterRoster(){
   const was=battle,wasPlaying=state==='play';
   if(was)checkWin();
@@ -316,7 +378,6 @@ function applyRoster(list){
     if(!others[e.id])others[e.id]={st:typeof e.st==='string'?e.st.slice(0,8):'idle',b:null,ln:0};
     others[e.id].name=cleanName(e.name)||'Player';
   });
-  // right after the hub changed, the new hub does not know everyone yet: do not remove anybody during the grace window
   if(Date.now()>graceUntil)for(const id in others)if(!ids.has(id))delete others[id];
   afterRoster();
 }
@@ -327,12 +388,10 @@ function cleanP(q){
   if(typeof q.ln==='number')p.ln=q.ln;
   return p;
 }
-
-// ---- what a player receives from the hub ----
 function onData(d){
   if(!d||typeof d!=='object')return;
   lastHubSeen=Date.now();
-  if(d.t==='roster'){applyRoster(d.list)}
+  if(d.t==='roster'){if(typeof d.pub==='boolean')roomPublic=d.pub;applyRoster(d.list)}
   else if(d.t==='left'&&typeof d.id==='string'&&others[d.id]){delete others[d.id];afterRoster()}
   else if(d.t==='p'&&d.p&&typeof d.p==='object'&&typeof d.id==='string'&&others[d.id]){
     const id=d.id,p=cleanP(d.p);
@@ -351,7 +410,7 @@ function checkStart(){
   if(!battle||myState!=='ready'||hubDown||!hubConn||!hubConn.open)return;
   const ids=Object.keys(others);
   if(!ids.length||!ids.every(id=>others[id].st==='ready'))return;
-  if(!ids.every(id=>myId<id))return; // only the player with the lowest id starts the round
+  if(!ids.every(id=>myId<id))return;
   const seed=Math.floor(Math.random()*2147483647),all=[myId].concat(ids);
   sendHub({t:'start',seed,ids:all});
   begin(seed,all);
@@ -376,16 +435,17 @@ function serialize(){
   return b.map(r=>r.join('')).join('');
 }
 
-// ---- the hub (runs on one player's page; any player can take over) ----
+// ---- the hub ----
 function hubSend(id,o){const c=hubConns[id];if(c&&c.open)c.send(o)}
 function hubBroadcast(o,except){for(const id in hubConns)if(id!==except)hubSend(id,o)}
 function hubRoster(){return Object.keys(hubMembers).map(id=>({id,name:hubMembers[id].name,st:hubMembers[id].st}))}
+const sendRoster=()=>hubBroadcast({t:'roster',list:hubRoster(),pub:roomPublic});
 function hubHandle(from,d){
   if(!d||typeof d!=='object')return;
   hubSeen[from]=Date.now();
   if(d.t==='hello'){
     hubMembers[from]={name:cleanName(d.name)||'Player',st:typeof d.st==='string'?d.st.slice(0,8):'idle'};
-    hubBroadcast({t:'roster',list:hubRoster()});
+    sendRoster();
   }else if(d.t==='p'&&d.p&&typeof d.p==='object'){
     const p=cleanP(d.p);
     if(hubMembers[from]&&p.st)hubMembers[from].st=p.st;
@@ -400,7 +460,7 @@ function hubDrop(id,c){
   if(hubConns[id]!==c)return;
   delete hubConns[id];delete hubMembers[id];delete hubSeen[id];
   hubBroadcast({t:'left',id});
-  hubBroadcast({t:'roster',list:hubRoster()});
+  sendRoster();
 }
 function setupHub(hp){
   hp.on('connection',c=>{
@@ -414,7 +474,6 @@ function setupHub(hp){
     c.on('error',()=>hubDrop(c.peer,c));
   });
 }
-// the page running the hub talks to it directly, without the network
 function linkLocal(){
   hubConns[myId]={peer:myId,open:true,send:o=>setTimeout(()=>onData(o),0),close(){}};
   hubSeen[myId]=Date.now();
@@ -430,19 +489,17 @@ function claimHub(code,mode,tries){
   let opened=false;
   hp.on('open',()=>{
     opened=true;claiming=false;hubPeer=hp;hubConns={};hubMembers={};hubSeen={};
-    setupHub(hp);inRoom=true;hubDown=false;codeEl.value=code;saveRoom(code);
+    setupHub(hp);inRoom=true;hubDown=false;
     if(hubConn&&!hubConn.local){try{hubConn.close()}catch(_){}}
     linkLocal();
-    lobbyBusy(true);refreshStatus();afterRoster();
+    refreshStatus();afterRoster();dirTick();
   });
   hp.on('disconnected',()=>setTimeout(()=>{try{if(!hp.destroyed&&hubPeer===hp)hp.reconnect()}catch(_){}},1500));
   hp.on('error',e=>{
     if(e.type==='unavailable-id'){
-      if(opened)return; // reconnecting: the server still holds our old registration, just keep trying
+      if(opened)return;
       claiming=false;try{hp.destroy()}catch(_){}
-      if(mode==='create'){claimHub(randomCode(),'create');return}
-      if(mode==='resume'&&tries<10){setStatus('Waiting for the old room '+code+' to be released…');setTimeout(()=>claimHub(code,'resume',tries+1),1500);return}
-      if(mode==='resume'){setStatus('Room '+code+' is still held. Wait a few seconds and press Resume room again.');lobbyBusy(false)}
+      if(mode==='create'){claimHub(genCode(),'create');return}
       return; // 'migrate': another player already took over
     }
     if(!opened){claiming=false;try{hp.destroy()}catch(_){}}
@@ -451,12 +508,16 @@ function claimHub(code,mode,tries){
 
 // ---- my own connection to the room ----
 function peerError(e){
-  if(e.type==='peer-unavailable'){connecting=false;probeDead=true;return}
+  if(e.type==='peer-unavailable'){
+    if(String(e.message||'').indexOf(DIR)>=0){dirMissing();return}
+    connecting=false;probeDead=true;return;
+  }
   if(['network','server-error','socket-error','socket-closed'].includes(e.type))return;
   setStatus('Connection problem ('+e.type+').');
 }
 function makePeer(cb){
   if(peer&&!peer.destroyed&&myId){cb();return}
+  if(peer&&!peer.destroyed)return;
   peer=new Peer();
   let first=true;
   peer.on('open',id=>{myId=id;if(first){first=false;cb()}});
@@ -471,18 +532,17 @@ function connectHub(){
   c.on('open',()=>{
     clearTimeout(to);connecting=false;
     hubConn=c;hubDown=false;lastHubSeen=Date.now();
-    inRoom=true;saveRoom(roomCode);lobbyBusy(true);
+    inRoom=true;
     c.send({t:'hello',name:myNameStr,st:myPres()});
     refreshStatus();
   });
   c.on('data',d=>{
-    if(d&&d.t==='full'){setStatus('That room is full ('+MAX+' players max).');return}
+    if(d&&d.t==='full'){leaveRoom('That room is full ('+MAX+' players max).');return}
     onData(d);
   });
   const gone=()=>{clearTimeout(to);connecting=false;if(hubConn===c){hubConn=null;hubLost()}};
   c.on('close',gone);c.on('error',gone);
 }
-// the hub disappeared (its page was closed or lost connection): keep playing, and let a player take over the room code
 function hubLost(){
   if(!inRoom||hubDown)return;
   hubDown=true;hubLostAt=Date.now();graceUntil=hubLostAt+12000;
@@ -492,46 +552,47 @@ function hubLost(){
 function reconnectLoop(){
   if(!inRoom||!hubDown)return;
   const ids=[myId].concat(Object.keys(others)).sort();
-  const rank=ids.indexOf(myId);                       // lowest id tries first, the next one 3 s later, ...
+  const rank=ids.indexOf(myId);
   if(!hubPeer&&Date.now()-hubLostAt>=rank*3000)claimHub(roomCode,'migrate');
   connectHub();
   rejoinTimer=setTimeout(reconnectLoop,2000);
 }
-// join (or come back to) a room by code. A match in progress is not interrupted: you watch until the round ends.
-function joinRoom(auto,fallbackCreate){
-  if(!libOk())return;
-  const code=cleanCode(codeEl.value);
-  if(!code){setStatus('Type the room code your friend sent you.');return}
-  lobbyBusy(true);setMyName();roomCode=code;codeEl.value=code;hubId=PREFIX+code;
-  const until=Date.now()+(fallbackCreate===true?9000:30000);
-  setStatus('Joining room '+code+'…');
-  makePeer(()=>joinLoop(code,fallbackCreate===true,until));
-}
-function joinLoop(code,fallbackCreate,until){
+function joinLoop(code,until){
   if(hubConn||hubPeer)return;
-  if(Date.now()>=until){
-    if(fallbackCreate){claimHub(code,'resume');return}
-    setStatus('No room with code '+code+' found. Check the code, or press Create room.');lobbyBusy(false);return;
-  }
+  if(Date.now()>=until){leaveRoom('No open room with code '+code+'. Check the code and try again.');return}
   connectHub();
-  clearTimeout(rejoinTimer);rejoinTimer=setTimeout(()=>joinLoop(code,fallbackCreate,until),2500);
+  clearTimeout(rejoinTimer);rejoinTimer=setTimeout(()=>joinLoop(code,until),2500);
 }
-function createRoom(forced){
+function enterRoom(code,pub,mode){
   if(!libOk())return;
-  lobbyBusy(true);setMyName();
-  const f=typeof forced==='string';
-  makePeer(()=>claimHub(f?forced:randomCode(),f?'resume':'create'));
+  setMyName();roomPublic=pub;roomCode=code;hideHome();
+  if(mode==='create'){setStatus('Creating room '+code+'…');makePeer(()=>claimHub(code,'create'))}
+  else{
+    setStatus('Joining room '+code+'…');hubId=PREFIX+code;
+    const until=Date.now()+15000;
+    makePeer(()=>joinLoop(code,until));
+  }
+}
+function leaveRoom(text){
+  clearTimeout(rejoinTimer);
+  const c=hubConn;hubConn=null;try{c&&c.close&&c.close()}catch(_){}
+  inRoom=false;hubDown=false;connecting=false;others={};roundIds.clear();outSet.clear();
+  afterRoster();
+  battle=false;myState='idle';state='ready';stopCelebrate();
+  $('ready').hidden=true;
+  show('Blockfall','Tap here or press Enter to start');
+  setStatus(text||'Solo practice.');
+  showHome();
 }
 
 // ---- keeping everything healthy ----
-let hubTimer=0;
 function heartbeat(){
   if(!inRoom)return;
   sendHub({t:'ping'});
   const now=Date.now();
   if(hubPeer){
     hubBroadcast({t:'ping'});
-    if(++hubTick%3===0)hubBroadcast({t:'roster',list:hubRoster()});
+    if(++hubTick%3===0)sendRoster();
     for(const id in hubConns){
       if(id!==myId&&now-(hubSeen[id]||now)>9000){const c=hubConns[id];try{c.close()}catch(_){}hubDrop(id,c)}
     }
@@ -541,15 +602,13 @@ function heartbeat(){
   }
 }
 setInterval(heartbeat,2000);
-// the page that runs the hub checks that the server still lists the room code (a silently dropped registration makes
-// the room "not found" for new players even though everyone inside is fine) and re-registers if not
 function healHub(){
   const hp=hubPeer;if(!hp)return;
   healFails++;
   try{hp.disconnect()}catch(_){}
   setTimeout(()=>{
     try{
-      if(healFails>=3){healFails=0;hubPeer=null;try{hp.destroy()}catch(_){}claimHub(roomCode,'resume')}
+      if(healFails>=3){healFails=0;hubPeer=null;try{hp.destroy()}catch(_){}claimHub(roomCode,'create')}
       else hp.reconnect();
     }catch(_){}
   },800);
@@ -566,18 +625,127 @@ function probeHub(){
   },300);
 }
 setInterval(probeHub,12000);
-setInterval(()=>{ // reconnect to the matchmaking server whenever it dropped us
+setInterval(()=>{
   try{if(peer&&!peer.destroyed&&peer.disconnected)peer.reconnect()}catch(_){}
   try{if(hubPeer&&!hubPeer.destroyed&&hubPeer.disconnected)hubPeer.reconnect()}catch(_){}
+  try{if(dirHolder&&!dirHolder.destroyed&&dirHolder.disconnected)dirHolder.reconnect()}catch(_){}
 },3000);
-addEventListener('pagehide',e=>{if(e.persisted)return;try{hubPeer&&hubPeer.destroy()}catch(_){}try{peer&&peer.destroy()}catch(_){}});
-savedRoom=loadRoom();
-if(savedRoom){codeEl.value=savedRoom.code;$('resume').textContent='Resume room '+savedRoom.code;$('resume').hidden=false}
-$('resume').addEventListener('click',()=>joinRoom(false,true));
+addEventListener('pagehide',e=>{if(e.persisted)return;try{hubPeer&&hubPeer.destroy()}catch(_){}try{dirHolder&&dirHolder.destroy()}catch(_){}try{peer&&peer.destroy()}catch(_){}});
+
+// ---- public room directory ----
+// No server of our own: one page holds the well-known id "blockfall-directory". Hosts of public rooms tell it
+// they exist every few seconds; anyone on the start screen asks it for the list. If that page closes, another
+// page on the start screen (or hosting a public room) takes the id over.
+let dirHolder=null,dirRooms={},dirBusy=false,dirClaiming=false;
+const dirLive=()=>{const t=Date.now();return Object.keys(dirRooms).map(k=>dirRooms[k]).filter(r=>t-r.ts<9000)};
+function dirServe(dp){
+  dp.on('connection',c=>{
+    c.on('data',d=>{
+      if(!d||typeof d!=='object')return;
+      if(d.t==='reg'&&typeof d.code==='string'){
+        const code=cleanCode(d.code);
+        dirRooms[code]={code,host:cleanName(d.host)||'Player',n:Math.max(1,Math.min(+d.n||1,MAX)),ts:Date.now()};
+      }else if(d.t==='list'&&c.open){
+        c.send({t:'rooms',list:dirLive().map(r=>({code:r.code,host:r.host,n:r.n}))});
+      }
+    });
+  });
+}
+function dirMissing(){
+  dirBusy=false;
+  if(dirHolder||dirClaiming||typeof Peer==='undefined')return;
+  dirClaiming=true;
+  const dp=new Peer(DIR);
+  dp.on('open',()=>{dirClaiming=false;dirHolder=dp;dirServe(dp);dirTick()});
+  dp.on('disconnected',()=>setTimeout(()=>{try{if(!dp.destroyed&&dirHolder===dp)dp.reconnect()}catch(_){}},1500));
+  dp.on('error',()=>{if(!dirHolder){dirClaiming=false;try{dp.destroy()}catch(_){}}});
+}
+function renderRooms(list){
+  const box=$('rooms');box.textContent='';
+  const rows=(list||[]).filter(r=>r&&typeof r.code==='string'&&/^[a-z0-9]{1,8}$/.test(r.code)).map(r=>({code:r.code,host:cleanName(r.host)||'Player',n:Math.max(1,Math.min(+r.n||1,MAX))}));
+  $('online').textContent=rows.length+(rows.length===1?' room':' rooms');
+  if(!rows.length){
+    const d=document.createElement('div');d.className='empty';
+    d.innerHTML='<b>No public rooms yet</b>Press “Create a room” and pick Public. Your room shows up here for everyone.';
+    box.appendChild(d);return;
+  }
+  rows.forEach(r=>{
+    const row=document.createElement('div');row.className='room';
+    const s=document.createElement('div');s.className='info';
+    const t=document.createElement('b');t.textContent=r.host+"'s room";
+    const sm=document.createElement('small');sm.textContent='Code '+r.code+' · '+r.n+' / '+MAX+' players';
+    s.append(t,sm);
+    const b=document.createElement('button');b.textContent=r.n>=MAX?'Full':'Join';b.disabled=r.n>=MAX;
+    b.addEventListener('click',()=>enterRoom(r.code,true,'join'));
+    row.append(s,b);box.appendChild(row);
+  });
+}
+function dirTick(){
+  const hosting=!!hubPeer&&roomPublic,homeOpen=!$('home').hidden;
+  if(!hosting&&!homeOpen)return;
+  if(typeof Peer==='undefined')return;
+  const info=hosting?{t:'reg',code:roomCode,host:myNameStr,n:Object.keys(hubMembers).length||1}:null;
+  if(dirHolder){
+    if(info)dirRooms[info.code]={code:info.code,host:info.host,n:info.n,ts:Date.now()};
+    if(homeOpen)renderRooms(dirLive());
+    return;
+  }
+  if(!peer||peer.destroyed||!myId||dirBusy||dirClaiming)return;
+  dirBusy=true;
+  const c=peer.connect(DIR,{reliable:true});
+  let done=false;
+  const fin=()=>{if(done)return;done=true;dirBusy=false;try{c.close()}catch(_){}};
+  c.on('open',()=>{if(info)c.send(info);if(homeOpen)c.send({t:'list'});setTimeout(fin,2000)});
+  c.on('data',d=>{if(d&&d.t==='rooms'&&Array.isArray(d.list)&&!$('home').hidden)renderRooms(d.list)});
+  c.on('error',fin);c.on('close',fin);
+  setTimeout(fin,6000);
+}
+setInterval(dirTick,3000);
+
+// ---- start lobby ----
+function showHome(){$('home').hidden=false;dirTick()}
+function hideHome(){$('home').hidden=true;$('modal').hidden=true}
+function soloFromHome(){
+  setMyName();hideHome();
+  setStatus('Solo practice. Press Menu to create or join a room.');
+  startSolo();
+}
+function openModal(){
+  document.querySelector('input[name=vis][value=public]').checked=true;
+  syncModal();$('modal').hidden=false;
+}
+function syncModal(){
+  const priv=document.querySelector('input[name=vis]:checked').value==='private';
+  $('privbox').hidden=!priv;
+  if(priv&&!$('mcode').value)$('mcode').value=genCode();
+}
+function confirmModal(){
+  const priv=document.querySelector('input[name=vis]:checked').value==='private';
+  const code=priv?cleanCode($('mcode').value):genCode();
+  if(!code){$('mcode').value=genCode();return}
+  enterRoom(code,!priv,'create');
+}
+function joinFromHome(){
+  const code=cleanCode($('hcode').value);
+  if(!code){$('hcode').focus();return}
+  enterRoom(code,false,'join');
+}
+$('hsolo').addEventListener('click',soloFromHome);
+$('hcreate').addEventListener('click',openModal);
+$('hjoin').addEventListener('click',joinFromHome);
+$('hcode').addEventListener('keydown',e=>{if(e.key==='Enter')joinFromHome()});
+$('hname').addEventListener('keydown',e=>{if(e.key==='Enter')soloFromHome()});
+document.querySelectorAll('input[name=vis]').forEach(r=>r.addEventListener('change',syncModal));
+$('mgen').addEventListener('click',()=>{$('mcode').value=genCode()});
+$('mcancel').addEventListener('click',()=>{$('modal').hidden=true});
+$('mok').addEventListener('click',confirmModal);
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')$('modal').hidden=true});
+$('menu').addEventListener('click',()=>location.reload());
+if(typeof Peer!=='undefined')makePeer(()=>dirTick());
+else $('rooms').innerHTML='<div class="empty"><b>Could not load PeerJS</b>Multiplayer needs an internet connection. Solo mode still works.</div>';
 
 // ---- input ----
 function pressDir(d){
-  // d: -1 left, 1 right. Move once immediately, then the loop handles the hold.
   if(d<0){held.left=true}else{held.right=true}
   lastDir=d;dasT=0;arrT=0;
   move(d);
@@ -585,13 +753,13 @@ function pressDir(d){
 function releaseDir(d){
   if(d<0)held.left=false;else held.right=false;
   if(lastDir===d){
-    // if the opposite key is still down, continue in that direction
     lastDir=held.left?-1:held.right?1:0;
     dasT=0;arrT=0;
   }
 }
 addEventListener('keydown',e=>{
-  if(e.target.tagName==='INPUT'){if(e.key==='Enter'&&e.target.id==='code')joinRoom();return}
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(!$('home').hidden)return;
   const k=e.key;
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(k))e.preventDefault();
   if(k==='Enter'){primary();return}
@@ -600,7 +768,7 @@ addEventListener('keydown',e=>{
     else if(state==='paused')primary();
     return;
   }
-  if(e.repeat&&(k==='ArrowLeft'||k==='ArrowRight'||k==='ArrowDown'))return; // ignore slow OS key repeat
+  if(e.repeat&&(k==='ArrowLeft'||k==='ArrowRight'||k==='ArrowDown'))return;
   if(k==='ArrowLeft')pressDir(-1);
   else if(k==='ArrowRight')pressDir(1);
   else if(k==='ArrowDown'){held.down=true;downT=0;if(soft())score++;hud()}
@@ -616,8 +784,6 @@ addEventListener('keyup',e=>{
 });
 addEventListener('blur',()=>{held.left=held.right=held.down=false;lastDir=0});
 msg.addEventListener('click',primary);
-$('create').addEventListener('click',()=>createRoom());
-$('join').addEventListener('click',()=>joinRoom());
 $('ready').addEventListener('click',readyUp);
 document.querySelectorAll('.pad .b').forEach(b=>{
   const a=b.dataset.a;
@@ -645,8 +811,6 @@ document.querySelectorAll('.pad .b').forEach(b=>{
 });
 
 // ---- combo / clear effects ----
-// Tune here: shake strength, flash length (350 ms), popup length (1300 ms), particles per row (14), combo score bonus (50).
-// Font for the DOUBLE / TRIPLE / TETRIS! / COMBO text. Needs internet the first time; falls back to Courier New.
 const FX_FONT='"Press Start 2P","Courier New",monospace';
 if(document.fonts&&document.fonts.load)document.fonts.load('20px "Press Start 2P"');
 let danger=false,lastBeat=0,combo=-1,shake=0,hurt=0,bump=0,lastAttacker='',fxRows=[],parts=[],popups=[],muted=false,actx=null;
@@ -678,7 +842,6 @@ function lineFx(n,cleared){
   beep(base*Math.pow(1.0595,Math.min(combo,8)*2),.18,'square');
   if(n===4)setTimeout(()=>beep(base*1.5,.25,'triangle',.08),90);
 }
-// Gray garbage rows: a small jolt when an attack arrives, a big shake + red flash when the rows push up.
 function incomingFx(n,from){
   lastAttacker=from&&others[from]?dn(from):'';
   shake=Math.max(shake,3+n);bump=Math.max(bump,3);hurt=Math.max(hurt,.4);
@@ -698,7 +861,7 @@ function updateFx(dt){
   popups.forEach(p=>p.t+=dt);popups=popups.filter(p=>p.t<1300);
 }
 function drawFx(){
-  if(danger){ // red pulse at the top of YOUR board when your stack is nearly at the top
+  if(danger){
     const a=.14+.12*Math.sin(performance.now()/180);
     const g=ctx.createLinearGradient(0,0,0,150);
     g.addColorStop(0,'rgba(229,72,77,'+a+')');g.addColorStop(1,'rgba(229,72,77,0)');
@@ -714,7 +877,6 @@ function drawFx(){
     ctx.globalAlpha=k<.7?1:1-(k-.7)/.3;
     ctx.translate(COLS*S/2,150+p.off-k*30);ctx.scale(sc,sc);
     ctx.font=(p.big?26:17)+'px '+FX_FONT;ctx.textAlign='center';ctx.textBaseline='middle';
-    // blocky pixel drop shadow instead of a soft outline
     ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillText(p.text,3,3);
     ctx.fillStyle=p.color;ctx.fillText(p.text,0,0);
     ctx.restore();
@@ -735,7 +897,6 @@ function showLoserResult(id){
   const list=[w].concat(elimOrder.slice().reverse().map(e=>e.name));
   show(esc(w)+' wins!','You finished '+ord(myPlace)+'.<br><br>'+list.map((n,i)=>(i+1)+'. '+esc(n)).join('<br>')+'<br><br>Click or press Enter for a rematch');
 }
-// Confetti + fireworks on a full-screen canvas. Tune: confetti count (170), duration (6000 ms), firework times (list in celebrate()).
 const fxc=$('fxc'),fxx=fxc.getContext('2d');
 const CONF=['#f2c230','#e5484d','#2bb8d9','#4cb85a','#a05ad6','#ef8a2b','#ffffff'];
 let confetti=[],sparks=[],fxRun=false,fxEnd=0,fxLast=0,fxTimers=[];
@@ -840,17 +1001,15 @@ function loop(t){
   const dt=Math.min(t-last,100);last=t;
   updateFx(dt);
   const topRow=state==='play'?board.findIndex(r=>r.some(Boolean)):-1;
-  danger=topRow>=0&&topRow<=5; // a block in the top 6 rows
+  danger=topRow>=0&&topRow<=5;
   $('board').classList.toggle('danger',danger);
-  if(danger&&t-lastBeat>900){lastBeat=t;beep(196,.12,'sine',.05)} // quiet heartbeat; delete this line to remove it
+  if(danger&&t-lastBeat>900){lastBeat=t;beep(196,.12,'sine',.05)}
   if(state==='play'){
-    // held left/right: wait DAS, then slide one cell every ARR
     const dir=lastDir;
     if(dir&&(held.left||held.right)){
       dasT+=dt;
       if(dasT>=DAS){arrT+=dt;while(arrT>=ARR){move(dir);arrT-=ARR}}
     }
-    // held down: soft drop one cell every SOFT; stops after a lock so the next piece isn't dropped by accident
     if(held.down){
       downT+=dt;
       while(downT>=SOFT&&state==='play'){
