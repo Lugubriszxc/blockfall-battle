@@ -66,7 +66,7 @@ canvas{display:block;background:var(--panel);border:3px solid var(--ink);border-
   <button id="join">Join room</button>
   <button id="resume" hidden>Resume room</button>
   <button id="ready" hidden>Ready</button>
-  <span id="status">Practice solo, or create a room and send the code to friends (up to 6 players).</span>
+  <span id="status">Practice solo, or create a room and send the code to friends (up to 10 players).</span>
 </div>
 <div class="game">
   <div class="board">
@@ -213,7 +213,8 @@ const interval=()=>Math.max(90,820-(level-1)*70);
 // ---- networking: everyone is a player, and ONE page also runs the "hub" that owns the room code ----
 // The hub relays messages. If the hub's page closes, another player takes over the SAME room code automatically
 // and the match carries on. New or returning players can join with the code at any time and watch until the round ends.
-const PREFIX='blockfall-',MAX=6;
+//max players
+const PREFIX='blockfall-',MAX=10;
 const cleanCode=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8);
 const randomCode=()=>Math.random().toString(36).slice(2,7);
 let savedRoom=null,myNameStr='',myId=null,hubId='',inRoom=false;
